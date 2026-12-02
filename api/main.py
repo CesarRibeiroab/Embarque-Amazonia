@@ -26,6 +26,16 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from auth import autenticar_credenciais, exigir_admin, TOKEN_TTL_SEGUNDOS
 from engine.route_engine import MotorRoteamentoMultimodal, RotaNaoEncontradaException, OpcaoRota
+from repositorio import (
+    ErroDominio,
+    criar_localidade,
+    listar_operadores,
+    criar_operador,
+    listar_trechos,
+    obter_trecho_por_id,
+    criar_trecho,
+    atualizar_trecho,
+)
 
 
 def normalizar_texto(texto: Optional[str]) -> str:
@@ -181,6 +191,91 @@ class LoginResposta(BaseModel):
     expires_in: int = TOKEN_TTL_SEGUNDOS
 
 
+class BlocoAuditoria(BaseModel):
+    acao: str
+    atualizado_em: str
+    motor_recarregado: bool = True
+    trechos_ativos_no_motor: int
+
+
+class NovaLocalidadeRequisicao(BaseModel):
+    nome: str
+    uf: str
+    tipo: str
+    codigo_ibge: Optional[str] = None
+    codigo_iata: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    e_polo_regional: bool = False
+
+
+class ModalOperadorVinculoInput(BaseModel):
+    modal_id: int
+    numero_registro: Optional[str] = None
+    orgao_emissor: Optional[str] = None
+
+
+class NovoOperadorRequisicao(BaseModel):
+    razao_social: str
+    tipo_operador: str
+    nome_fantasia: Optional[str] = None
+    cnpj_cpf: Optional[str] = None
+    telefone_contato: Optional[str] = None
+    email_contato: Optional[str] = None
+    cidade_base_id: Optional[int] = None
+    modais: List[ModalOperadorVinculoInput] = Field(default_factory=list)
+
+
+class HorarioEscritaInput(BaseModel):
+    hora_partida: str
+    hora_chegada_estimada: Optional[str] = None
+    dias_semana_mask: int = 127
+    frequencia_descricao: Optional[str] = None
+
+
+class AcomodacaoEscritaInput(BaseModel):
+    tipo: str
+    regime: str = "fixo"
+    valor_total_reais: float
+    descricao: Optional[str] = None
+
+
+class NovoTrechoRequisicao(BaseModel):
+    origem_id: int
+    destino_id: int
+    operador_id: int
+    modal_id: int
+    duracao_estimada_minutos: int
+    tarifa_base_reais: float
+    sentido: str = "ida"
+    terminal_origem_nome: Optional[str] = None
+    terminal_destino_nome: Optional[str] = None
+    distancia_km: Optional[float] = None
+    tempo_conexao_espera_minutos: int = 45
+    regime_hidrico_observacao: Optional[str] = None
+    ativo: bool = True
+    horarios: List[HorarioEscritaInput] = Field(default_factory=list)
+    acomodacoes: List[AcomodacaoEscritaInput] = Field(default_factory=list)
+
+
+class PatchTrechoRequisicao(BaseModel):
+    origem_id: Optional[int] = None
+    destino_id: Optional[int] = None
+    operador_id: Optional[int] = None
+    modal_id: Optional[int] = None
+    duracao_estimada_minutos: Optional[int] = None
+    tarifa_base_reais: Optional[float] = None
+    sentido: Optional[str] = None
+    terminal_origem_nome: Optional[str] = None
+    terminal_destino_nome: Optional[str] = None
+    distancia_km: Optional[float] = None
+    tempo_conexao_espera_minutos: Optional[int] = None
+    regime_hidrico_observacao: Optional[str] = None
+    ativo: Optional[bool] = None
+    horarios: Optional[List[HorarioEscritaInput]] = None
+    acomodacoes: Optional[List[AcomodacaoEscritaInput]] = None
+
+
 def serializar_opcao_rota(opcao: OpcaoRota, motor_inst: MotorRoteamentoMultimodal) -> OpcaoRotaResponse:
     """Função única de serialização de OpcaoRota para OpcaoRotaResponse."""
     trechos_resp: List[TrechoResponse] = []
@@ -267,6 +362,14 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "codigo": "PARAMETRO_INVALIDO",
             "mensagem": f"Parâmetro inválido ou ausente: {detalhe}"
         }
+    )
+
+
+@app.exception_handler(ErroDominio)
+async def dominio_exception_handler(request: Request, exc: ErroDominio):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"codigo": exc.codigo, "mensagem": exc.mensagem},
     )
 
 
@@ -558,3 +661,172 @@ def obter_detalhe_rota(
         )
 
     return serializar_opcao_rota(rota_opcao, motor)
+
+
+def _garantir_banco_ou_503() -> Optional[str]:
+    db_path = obter_db_path()
+    if not os.path.exists(db_path):
+        return None
+    return db_path
+
+
+def _resposta_503() -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "codigo": "BANCO_INDISPONIVEL",
+            "mensagem": "Base de dados relacional indisponível ou não inicializada. Execute python database/init_db.py."
+        }
+    )
+
+
+def _gerar_auditoria(acao: str, db_path: str) -> Dict[str, Any]:
+    total_ativos = motor.recarregar(db_path)
+    return {
+        "acao": acao,
+        "atualizado_em": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+        "motor_recarregado": True,
+        "trechos_ativos_no_motor": total_ativos,
+    }
+
+
+@app.post(
+    "/api/v1/localidades",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        401: {"model": ErroPadraoResponse},
+        409: {"model": ErroPadraoResponse},
+        422: {"model": ErroPadraoResponse},
+        503: {"model": ErroPadraoResponse},
+    },
+    tags=["Administrador - Cadastro"],
+)
+def cadastrar_localidade_admin(
+    body: NovaLocalidadeRequisicao,
+    _admin: dict = Depends(exigir_admin),
+):
+    db_path = _garantir_banco_ou_503()
+    if not db_path:
+        return _resposta_503()
+
+    item = criar_localidade(db_path, body.model_dump())
+    item["auditoria"] = _gerar_auditoria("criado", db_path)
+    return item
+
+
+@app.get(
+    "/api/v1/operadores",
+    responses={401: {"model": ErroPadraoResponse}, 503: {"model": ErroPadraoResponse}},
+    tags=["Administrador - Cadastro"],
+)
+def listar_operadores_admin(_admin: dict = Depends(exigir_admin)):
+    db_path = _garantir_banco_ou_503()
+    if not db_path:
+        return _resposta_503()
+    return listar_operadores(db_path)
+
+
+@app.post(
+    "/api/v1/operadores",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        401: {"model": ErroPadraoResponse},
+        404: {"model": ErroPadraoResponse},
+        422: {"model": ErroPadraoResponse},
+        503: {"model": ErroPadraoResponse},
+    },
+    tags=["Administrador - Cadastro"],
+)
+def cadastrar_operador_admin(
+    body: NovoOperadorRequisicao,
+    _admin: dict = Depends(exigir_admin),
+):
+    db_path = _garantir_banco_ou_503()
+    if not db_path:
+        return _resposta_503()
+
+    item = criar_operador(db_path, body.model_dump())
+    item["auditoria"] = _gerar_auditoria("criado", db_path)
+    return item
+
+
+@app.get(
+    "/api/v1/trechos",
+    responses={401: {"model": ErroPadraoResponse}, 503: {"model": ErroPadraoResponse}},
+    tags=["Administrador - Cadastro"],
+)
+def listar_trechos_admin(
+    operador_id: Optional[int] = Query(None),
+    ativo: Optional[bool] = Query(None),
+    busca: Optional[str] = Query(None),
+    _admin: dict = Depends(exigir_admin),
+):
+    db_path = _garantir_banco_ou_503()
+    if not db_path:
+        return _resposta_503()
+    return listar_trechos(db_path, operador_id=operador_id, ativo=ativo, busca=busca)
+
+
+@app.get(
+    "/api/v1/trechos/{id}",
+    responses={
+        401: {"model": ErroPadraoResponse},
+        404: {"model": ErroPadraoResponse},
+        503: {"model": ErroPadraoResponse},
+    },
+    tags=["Administrador - Cadastro"],
+)
+def obter_trecho_admin(id: int, _admin: dict = Depends(exigir_admin)):
+    db_path = _garantir_banco_ou_503()
+    if not db_path:
+        return _resposta_503()
+    return obter_trecho_por_id(db_path, id)
+
+
+@app.post(
+    "/api/v1/trechos",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        401: {"model": ErroPadraoResponse},
+        404: {"model": ErroPadraoResponse},
+        422: {"model": ErroPadraoResponse},
+        503: {"model": ErroPadraoResponse},
+    },
+    tags=["Administrador - Cadastro"],
+)
+def cadastrar_trecho_admin(
+    body: NovoTrechoRequisicao,
+    _admin: dict = Depends(exigir_admin),
+):
+    db_path = _garantir_banco_ou_503()
+    if not db_path:
+        return _resposta_503()
+
+    item = criar_trecho(db_path, body.model_dump())
+    item["auditoria"] = _gerar_auditoria("criado", db_path)
+    return item
+
+
+@app.patch(
+    "/api/v1/trechos/{id}",
+    responses={
+        401: {"model": ErroPadraoResponse},
+        404: {"model": ErroPadraoResponse},
+        422: {"model": ErroPadraoResponse},
+        503: {"model": ErroPadraoResponse},
+    },
+    tags=["Administrador - Cadastro"],
+)
+def atualizar_trecho_admin(
+    id: int,
+    body: PatchTrechoRequisicao,
+    _admin: dict = Depends(exigir_admin),
+):
+    db_path = _garantir_banco_ou_503()
+    if not db_path:
+        return _resposta_503()
+
+    payload = body.model_dump(exclude_unset=True)
+    item, acao = atualizar_trecho(db_path, id, payload)
+    item["auditoria"] = _gerar_auditoria(acao, db_path)
+    return item
