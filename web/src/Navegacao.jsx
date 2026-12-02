@@ -2,13 +2,20 @@ import React, { useState, useEffect, Suspense } from 'react';
 import App from './App.jsx';
 import TelaDetalheRota from './components/TelaDetalheRota.jsx';
 import { rota1OpcaoC } from './fixtures/rota1_opcao_c.js';
+import { resolverRotaHash } from './navegacao/rotas.js';
+import { estaAutenticado, limparSessao } from './api/sessao.js';
 
-// INTEGRAÇÃO: Para ativar a tela de um colega, basta adicionar o arquivo
-// no caminho listado abaixo. O Vite detecta automaticamente em tempo de build via import.meta.glob.
+// INTEGRAÇÃO AUTOMÁTICA: Qualquer tela adicionada nos caminhos abaixo é descoberta
+// pelo Vite sem necessidade de editar este arquivo.
+// (TelaDetalheRota.jsx é importada estaticamente acima para evitar chunk duplicado.)
 const modulosTelas = import.meta.glob([
   './components/TelaFiltros.jsx',
   './components/TelaComparar.jsx',
   './components/TelaDetalheTrecho.jsx',
+  './components/TelaMapaRota.jsx',
+  './components/TelaRotasSalvas.jsx',
+  './components/EstadoSistema.jsx',
+  './components/admin/Tela*.jsx',
 ]);
 
 function carregarComponenteOpcional(caminho) {
@@ -21,8 +28,16 @@ function carregarComponenteOpcional(caminho) {
 const TelaFiltrosLazy = carregarComponenteOpcional('./components/TelaFiltros.jsx');
 const TelaCompararLazy = carregarComponenteOpcional('./components/TelaComparar.jsx');
 const TelaDetalheTrechoLazy = carregarComponenteOpcional('./components/TelaDetalheTrecho.jsx');
+const TelaMapaRotaLazy = carregarComponenteOpcional('./components/TelaMapaRota.jsx');
+const TelaRotasSalvasLazy = carregarComponenteOpcional('./components/TelaRotasSalvas.jsx');
+const TelaLoginAdminLazy = carregarComponenteOpcional('./components/admin/TelaLoginAdmin.jsx');
+const TelaPainelTrechosLazy = carregarComponenteOpcional('./components/admin/TelaPainelTrechos.jsx');
+const TelaCadastroTrechoLazy = carregarComponenteOpcional('./components/admin/TelaCadastroTrecho.jsx');
+const TelaCadastroOperadorLazy = carregarComponenteOpcional('./components/admin/TelaCadastroOperador.jsx');
+const TelaCadastroLocalidadeLazy = carregarComponenteOpcional('./components/admin/TelaCadastroLocalidade.jsx');
+const TelaConfirmacaoLazy = carregarComponenteOpcional('./components/admin/TelaConfirmacao.jsx');
 
-function TelaNaoIntegrada({ telaCodigo, descricao, onVoltar }) {
+function TelaNaoIntegrada({ telaCodigo, arquivoEsperado, descricao, onVoltar }) {
   return (
     <main className="detalhe-rota-container" style={{ padding: 20 }} aria-label={telaCodigo}>
       <header className="detalhe-nav-header">
@@ -38,6 +53,11 @@ function TelaNaoIntegrada({ telaCodigo, descricao, onVoltar }) {
         <h2 style={{ margin: 0, fontSize: 18, color: 'var(--cor-texto)' }}>
           {telaCodigo} ainda não integrada
         </h2>
+        {arquivoEsperado && (
+          <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--cor-texto-sec)' }}>
+            Arquivo esperado: <code>{arquivoEsperado}</code>
+          </p>
+        )}
         <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--cor-texto-sec)', lineHeight: 1.45 }}>
           {descricao || 'Este módulo do protótipo visual está planejado no escopo da equipe e será exibido automaticamente assim que o arquivo for adicionado ao repositório.'}
         </p>
@@ -62,67 +82,90 @@ export default function Navegacao() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  const navegar = (destinoHash) => {
+    window.location.hash = destinoHash;
+  };
+
+  const rotaResolvida = resolverRotaHash(hash);
+
+  // Guarda de administração e saída
+  useEffect(() => {
+    if (rotaResolvida.nome === 'admin_sair') {
+      limparSessao();
+      window.location.hash = '#/admin/login';
+      return;
+    }
+    if (rotaResolvida.requerAdmin && !estaAutenticado()) {
+      const retorno = encodeURIComponent(hash || '#/admin/trechos');
+      window.location.hash = `#/admin/login?retorno=${retorno}`;
+    }
+  }, [hash, rotaResolvida.nome, rotaResolvida.requerAdmin]);
+
   const handleAbrirRota = (rota, dataViagem) => {
     setRotaAtual(rota);
     if (dataViagem) setDataViagemAtual(dataViagem);
     const dataParam = dataViagem ? `?data=${encodeURIComponent(dataViagem)}` : '';
-    window.location.hash = `#/rota/${rota.id}${dataParam}`;
+    navegar(`#/rota/${rota.id}${dataParam}`);
   };
 
   const handleAbrirTrecho = (trecho, rota) => {
     setTrechoAtual(trecho);
     if (rota) setRotaAtual(rota);
-    window.location.hash = `#/trecho/${trecho.id}`;
+    navegar(`#/trecho/${trecho.id}`);
   };
 
-  const handleVoltarParaBusca = () => {
-    window.location.hash = '#/';
-  };
+  const handleVoltarParaBusca = () => navegar('#/');
 
   const handleVoltarParaRota = () => {
     if (rotaAtual) {
       const dataParam = dataViagemAtual ? `?data=${encodeURIComponent(dataViagemAtual)}` : '';
-      window.location.hash = `#/rota/${rotaAtual.id}${dataParam}`;
+      navegar(`#/rota/${rotaAtual.id}${dataParam}`);
     } else {
-      window.location.hash = '#/';
+      navegar('#/');
     }
   };
 
   const handleIniciarComparacao = (rotas) => {
     setSelecionadasParaComparar(rotas || []);
-    window.location.hash = '#/comparar';
+    navegar('#/comparar');
   };
 
-  // 1. Rota de Laboratório do P06 (com fixture local, independente da API)
-  if (hash === '#/lab/p06') {
+  if (rotaResolvida.nome === 'admin_sair') {
+    return <div className="detalhe-estado-box">Encerrando sessão...</div>;
+  }
+
+  if (rotaResolvida.requerAdmin && !estaAutenticado()) {
+    return <div className="detalhe-estado-box">Redirecionando para o login administrativo...</div>;
+  }
+
+  if (rotaResolvida.nome === 'lab_p06') {
     return (
       <TelaDetalheRota
         rota={rota1OpcaoC}
         dataViagem="2026-11-20"
         onVoltar={handleVoltarParaBusca}
         onAbrirTrecho={handleAbrirTrecho}
+        navegar={navegar}
+        parametros={rotaResolvida.parametros}
       />
     );
   }
 
-  // 2. Rota Detalhada do P06 por ID determinístico (#/rota/<id>?data=YYYY-MM-DD)
-  if (hash.startsWith('#/rota/')) {
-    // Extrai dataViagem da URL caso não esteja no estado
-    const matchData = hash.match(/\?data=([^&]+)/);
-    const dataUrl = matchData ? decodeURIComponent(matchData[1]) : dataViagemAtual;
-
+  if (rotaResolvida.nome === 'detalhe_rota') {
+    const dataUrl = rotaResolvida.parametros.data || dataViagemAtual;
     return (
       <TelaDetalheRota
         rota={rotaAtual}
         dataViagem={dataUrl}
         onVoltar={handleVoltarParaBusca}
         onAbrirTrecho={handleAbrirTrecho}
+        navegar={navegar}
+        parametros={rotaResolvida.parametros}
       />
     );
   }
 
-  // 3. Rota P03 — Filtros e Preferências (Herbert)
-  if (hash.startsWith('#/filtros')) {
+  if (rotaResolvida.nome === 'filtros') {
     if (TelaFiltrosLazy) {
       return (
         <Suspense fallback={<div className="detalhe-estado-box">Carregando filtros...</div>}>
@@ -133,20 +176,16 @@ export default function Navegacao() {
               setFiltrosAplicados(filtros);
               handleVoltarParaBusca();
             }}
+            navegar={navegar}
+            parametros={rotaResolvida.parametros}
           />
         </Suspense>
       );
     }
-    return (
-      <TelaNaoIntegrada
-        telaCodigo="Tela P03 (Filtros e Preferências)"
-        onVoltar={handleVoltarParaBusca}
-      />
-    );
+    return <TelaNaoIntegrada telaCodigo="Tela P03 (Filtros e Preferências)" arquivoEsperado="web/src/components/TelaFiltros.jsx" onVoltar={handleVoltarParaBusca} />;
   }
 
-  // 4. Rota P05 — Comparador de Rotas (Lucas)
-  if (hash.startsWith('#/comparar')) {
+  if (rotaResolvida.nome === 'comparar') {
     if (TelaCompararLazy) {
       return (
         <Suspense fallback={<div className="detalhe-estado-box">Carregando comparador...</div>}>
@@ -156,20 +195,16 @@ export default function Navegacao() {
             destino={rotaAtual?.destino_nome || 'Manaus'}
             onVoltar={handleVoltarParaBusca}
             onVerDetalhes={handleAbrirRota}
+            navegar={navegar}
+            parametros={rotaResolvida.parametros}
           />
         </Suspense>
       );
     }
-    return (
-      <TelaNaoIntegrada
-        telaCodigo="Tela P05 (Comparador de Rotas)"
-        onVoltar={handleVoltarParaBusca}
-      />
-    );
+    return <TelaNaoIntegrada telaCodigo="Tela P05 (Comparador de Rotas)" arquivoEsperado="web/src/components/TelaComparar.jsx" onVoltar={handleVoltarParaBusca} />;
   }
 
-  // 5. Rota P07 — Detalhe do Trecho (Fernando)
-  if (hash.startsWith('#/trecho/')) {
+  if (rotaResolvida.nome === 'detalhe_trecho') {
     if (TelaDetalheTrechoLazy) {
       return (
         <Suspense fallback={<div className="detalhe-estado-box">Carregando trecho...</div>}>
@@ -178,24 +213,120 @@ export default function Navegacao() {
             rota={rotaAtual}
             dataViagem={dataViagemAtual}
             onVoltar={handleVoltarParaRota}
+            navegar={navegar}
+            parametros={rotaResolvida.parametros}
           />
         </Suspense>
       );
     }
-    return (
-      <TelaNaoIntegrada
-        telaCodigo="Tela P07 (Detalhe do Trecho)"
-        onVoltar={handleVoltarParaRota}
-      />
-    );
+    return <TelaNaoIntegrada telaCodigo="Tela P07 (Detalhe do Trecho)" arquivoEsperado="web/src/components/TelaDetalheTrecho.jsx" onVoltar={handleVoltarParaRota} />;
   }
 
-  // Rota padrão: #/ (Busca e Listagem de Resultados)
+  if (rotaResolvida.nome === 'mapa') {
+    if (TelaMapaRotaLazy) {
+      return (
+        <Suspense fallback={<div className="detalhe-estado-box">Carregando mapa...</div>}>
+          <TelaMapaRotaLazy
+            rota={rotaAtual}
+            dataViagem={rotaResolvida.parametros.data || dataViagemAtual}
+            onVoltar={handleVoltarParaRota}
+            navegar={navegar}
+            parametros={rotaResolvida.parametros}
+          />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela P08 (Mapa da Rota)" arquivoEsperado="web/src/components/TelaMapaRota.jsx" onVoltar={handleVoltarParaRota} />;
+  }
+
+  if (rotaResolvida.nome === 'salvas') {
+    if (TelaRotasSalvasLazy) {
+      return (
+        <Suspense fallback={<div className="detalhe-estado-box">Carregando rotas salvas...</div>}>
+          <TelaRotasSalvasLazy
+            onVoltar={handleVoltarParaBusca}
+            onAbrirRota={handleAbrirRota}
+            navegar={navegar}
+            parametros={rotaResolvida.parametros}
+          />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela P09 (Rotas Salvas Offline)" arquivoEsperado="web/src/components/TelaRotasSalvas.jsx" onVoltar={handleVoltarParaBusca} />;
+  }
+
+  if (rotaResolvida.nome === 'admin_login') {
+    if (TelaLoginAdminLazy) {
+      return (
+        <Suspense fallback={<div className="detalhe-estado-box">Carregando login administrativo...</div>}>
+          <TelaLoginAdminLazy navegar={navegar} parametros={rotaResolvida.parametros} />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela A01 (Login Administrativo)" arquivoEsperado="web/src/components/admin/TelaLoginAdmin.jsx" onVoltar={handleVoltarParaBusca} />;
+  }
+
+  if (rotaResolvida.nome === 'admin_trechos') {
+    if (TelaPainelTrechosLazy) {
+      return (
+        <Suspense fallback={<div className="detalhe-estado-box">Carregando painel de trechos...</div>}>
+          <TelaPainelTrechosLazy navegar={navegar} parametros={rotaResolvida.parametros} />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela A02 (Painel Geral de Trechos)" arquivoEsperado="web/src/components/admin/TelaPainelTrechos.jsx" onVoltar={handleVoltarParaBusca} />;
+  }
+
+  if (rotaResolvida.nome === 'admin_trecho_form') {
+    if (TelaCadastroTrechoLazy) {
+      return (
+        <Suspense fallback={<div className="detalhe-estado-box">Carregando formulário de trecho...</div>}>
+          <TelaCadastroTrechoLazy navegar={navegar} parametros={rotaResolvida.parametros} />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela A03 (Cadastro/Edição de Trecho)" arquivoEsperado="web/src/components/admin/TelaCadastroTrecho.jsx" onVoltar={() => navegar('#/admin/trechos')} />;
+  }
+
+  if (rotaResolvida.nome === 'admin_operadores') {
+    if (TelaCadastroOperadorLazy) {
+      return (
+        <Suspense fallback={<div className="detalhe-estado-box">Carregando cadastro de operador...</div>}>
+          <TelaCadastroOperadorLazy navegar={navegar} parametros={rotaResolvida.parametros} />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela A04 (Cadastro de Operador)" arquivoEsperado="web/src/components/admin/TelaCadastroOperador.jsx" onVoltar={() => navegar('#/admin/trechos')} />;
+  }
+
+  if (rotaResolvida.nome === 'admin_localidades') {
+    if (TelaCadastroLocalidadeLazy) {
+      return (
+        <Suspense fallback={<div className="detalhe-estado-box">Carregando cadastro de localidade...</div>}>
+          <TelaCadastroLocalidadeLazy navegar={navegar} parametros={rotaResolvida.parametros} />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela A05 (Cadastro de Localidade)" arquivoEsperado="web/src/components/admin/TelaCadastroLocalidade.jsx" onVoltar={() => navegar('#/admin/trechos')} />;
+  }
+
+  if (rotaResolvida.nome === 'admin_confirmacao') {
+    if (TelaConfirmacaoLazy) {
+      return (
+        <Suspense fallback={<div className="detalhe-estado-box">Carregando confirmação...</div>}>
+          <TelaConfirmacaoLazy navegar={navegar} parametros={rotaResolvida.parametros} />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela A06 (Confirmação e Auditoria)" arquivoEsperado="web/src/components/admin/TelaConfirmacao.jsx" onVoltar={() => navegar('#/admin/trechos')} />;
+  }
+
   return (
     <App
       onAbrirRota={handleAbrirRota}
       onComparar={handleIniciarComparacao}
       filtrosExternos={filtrosAplicados}
+      navegar={navegar}
     />
   );
 }
