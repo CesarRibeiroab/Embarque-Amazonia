@@ -1,0 +1,12 @@
+[
+  { "id": 1, "codigo": "barco_regional", "nome": "Barco regional", "categoria": "fluvial" },
+  { "id": 2, "codigo": "voadeira", "nome": "Voadeira", "categoria": "fluvial" },
+  { "id": 3, "codigo": "balsa_pequena", "nome": "Balsa pequena", "categoria": "fluvial" },
+  { "id": 4, "codigo": "balsa_grande", "nome": "Balsa grande", "categoria": "fluvial" },
+  { "id": 5, "codigo": "carro", "nome": "Carro", "categoria": "rodoviario" },
+  { "id": 6, "codigo": "onibus", "nome": "Ônibus", "categoria": "rodoviario" },
+  { "id": 7, "codigo": "moto_taxi", "nome": "Moto-táxi", "categoria": "rodoviario" },
+  { "id": 8, "codigo": "aviao_regional", "nome": "Avião regional", "categoria": "aereo" },
+  { "id": 9, "codigo": "taxi_aereo", "nome": "Táxi aéreo", "categoria": "aereo" },
+  { "id": 10, "codigo": "helicoptero", "nome": "Helicóptero", "categoria": "aereo" }
+]

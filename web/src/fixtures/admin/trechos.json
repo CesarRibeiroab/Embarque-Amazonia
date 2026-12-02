@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "origem_id": 1,
+    "destino_id": 2,
+    "origem_nome": "Belém",
+    "destino_nome": "Manaus",
+    "operador_id": 1,
+    "operador_nome": "Amazon Star",
+    "modal_id": 1,
+    "modal_nome": "Barco regional",
+    "modal_categoria": "fluvial",
+    "sentido": "ida",
+    "terminal_origem_nome": "Porto de Belém",
+    "terminal_destino_nome": "Porto da Manaus Moderna",
+    "distancia_km": 1600.0,
+    "duracao_estimada_minutos": 8400,
+    "tarifa_base_reais": 350.0,
+    "tempo_conexao_espera_minutos": 45,
+    "regime_hidrico_observacao": "Escala em Santarém. Sujeito ao regime de águas.",
+    "ativo": true,
+    "data_ultima_atualizacao": "2026-11-28",
+    "dias_desde_atualizacao": 3,
+    "desatualizado": false,
+    "horarios": [
+      { "hora_partida": "18:00", "hora_chegada_estimada": "14:00", "dias_semana_mask": 20, "frequencia_descricao": "Quartas e Sextas-feiras" }
+    ],
+    "acomodacoes": [
+      { "tipo": "rede", "regime": "fixo", "valor_total_reais": 350.0, "descricao": "Acomodação em rede" }
+    ]
+  }
+]

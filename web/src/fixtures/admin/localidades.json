@@ -1,0 +1,6 @@
+[
+  { "id": 1, "nome": "Belém", "uf": "PA", "tipo": "polo_regional", "codigo_ibge": "1501402", "codigo_iata": "BEL", "latitude": -1.455833, "longitude": -48.503889, "e_polo_regional": true, "ativo": true },
+  { "id": 2, "nome": "Manaus", "uf": "AM", "tipo": "polo_regional", "codigo_ibge": "1302603", "codigo_iata": "MAO", "latitude": -3.119028, "longitude": -60.021731, "e_polo_regional": true, "ativo": true },
+  { "id": 3, "nome": "Santarém", "uf": "PA", "tipo": "polo_regional", "codigo_ibge": "1506807", "codigo_iata": "STM", "latitude": -2.443056, "longitude": -54.708333, "e_polo_regional": true, "ativo": true },
+  { "id": 4, "nome": "Tefé", "uf": "AM", "tipo": "polo_regional", "codigo_ibge": "1304203", "codigo_iata": "TFF", "latitude": -3.353611, "longitude": -64.711389, "e_polo_regional": true, "ativo": true }
+]

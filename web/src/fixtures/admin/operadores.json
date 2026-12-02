@@ -1,0 +1,30 @@
+[
+  {
+    "id": 1,
+    "razao_social": "Amazon Star Navegações Ltda",
+    "nome_fantasia": "Amazon Star",
+    "cnpj_cpf": null,
+    "tipo_operador": "empresa_regular",
+    "telefone_contato": "(91) 99100-0001",
+    "email_contato": null,
+    "cidade_base_id": 1,
+    "ativo": true,
+    "modais": [
+      { "modal_id": 1, "codigo": "barco_regional", "nome": "Barco regional", "numero_registro": "ANTAQ-001", "orgao_emissor": "ANTAQ" }
+    ]
+  },
+  {
+    "id": 2,
+    "razao_social": "Azul Conecta Regional S.A.",
+    "nome_fantasia": "Azul",
+    "cnpj_cpf": null,
+    "tipo_operador": "empresa_regular",
+    "telefone_contato": "(91) 99100-0002",
+    "email_contato": null,
+    "cidade_base_id": 1,
+    "ativo": true,
+    "modais": [
+      { "modal_id": 8, "codigo": "aviao_regional", "nome": "Avião regional", "numero_registro": "ANAC-008", "orgao_emissor": "ANAC" }
+    ]
+  }
+]

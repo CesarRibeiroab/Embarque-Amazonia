@@ -1,0 +1,18 @@
+{
+  "recurso": "trecho",
+  "item": {
+    "id": 13,
+    "origem_nome": "Belém",
+    "destino_nome": "Santarém",
+    "modal_nome": "Avião regional",
+    "operador_nome": "Azul",
+    "tarifa_base_reais": 540.0,
+    "data_ultima_atualizacao": "2026-12-01"
+  },
+  "auditoria": {
+    "acao": "criado",
+    "atualizado_em": "2026-12-01T10:00:00",
+    "motor_recarregado": true,
+    "trechos_ativos_no_motor": 12
+  }
+}
