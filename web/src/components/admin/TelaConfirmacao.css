@@ -1,0 +1,144 @@
+.confirmacao-page {
+  min-height: 100vh;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background-color: var(--cor-fundo, #f7f8f7);
+}
+
+.confirmacao-card {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1px solid var(--cor-borda, #d1d5db);
+  border-radius: 10px;
+  padding: 22px 20px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.confirmacao-badge-lab {
+  background: #fef9e7;
+  border: 1px solid var(--cor-alerta, #f2a900);
+  color: var(--cor-texto, #1a1a1a);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.confirmacao-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.confirmacao-icone-ok {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #e8f5e9;
+  color: var(--cor-sucesso, #2e7d32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.confirmacao-titulo {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--cor-primaria, #1b5e3f);
+}
+
+.confirmacao-horario {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--cor-texto-sec, #6b7280);
+}
+
+.confirmacao-lista-dados {
+  margin: 0;
+  padding: 12px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.confirmacao-dado-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+
+.confirmacao-dado-item dt {
+  color: var(--cor-texto-sec, #6b7280);
+  font-weight: 600;
+}
+
+.confirmacao-dado-item dd {
+  margin: 0;
+  color: var(--cor-texto, #1a1a1a);
+  text-align: right;
+  font-weight: 500;
+}
+
+.confirmacao-motor-status {
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.confirmacao-motor-status--ok {
+  background: #e8f5e9;
+  border: 1px solid #a5d6a7;
+  color: #1b5e20;
+}
+
+.confirmacao-motor-status--aviso {
+  background: #fff8e1;
+  border: 1px solid #ffe082;
+  color: #8d6e00;
+}
+
+.confirmacao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.confirmacao-btn-primario {
+  flex: 1;
+  background: var(--cor-primaria, #1b5e3f);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.confirmacao-btn-secundario {
+  flex: 1;
+  background: #ffffff;
+  color: var(--cor-primaria, #1b5e3f);
+  border: 1px solid var(--cor-primaria, #1b5e3f);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
