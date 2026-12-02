@@ -94,5 +94,14 @@ T4.2 P5 reativar: 200 ativado 12
 ```
 *(Passos 2 a 5 de T4.2 executados via API equivalente ao Swagger porque as telas `A02–A05` dos colegas ainda não constam no repositório.)*
 
-### 3.2 Cenários Interativos no Navegador (Chrome DevTools MCP)
-* **Passos 1 e 8 de T4.2 e Cenários 7 a 10 da Seção 8 (`#/admin/login`, `#/admin/confirmacao`, `#/lab/estados`, P01 com API desligada):** **Não executado** nesta sessão automatizada devido à ausência do `DevToolsActivePort` no Chrome local no momento do teste (`Could not find DevToolsActivePort`). A lógica e os módulos de UI envolvidos foram validados pelos **20 testes Node.js** e pelo build de produção do Vite (`npm run build`).
+### 3.2 Cenários Interativos no Navegador (Google Chrome via CDP / `chrome-devtools-mcp`)
+* **Cenário 7 / T4.2 Passo 1 (`#/admin/login`, A01):**
+  * Senha errada (`errada`): exibiu `"E-mail ou senha incorretos."` (HTTP 401 esperado).
+  * Senha certa (`admin123`): redirecionou para `#/admin/trechos`, exibindo `"Tela A02 (Painel Geral de Trechos) ainda não integrada"`.
+* **Cenário 8 (`#/lab/a06`, A06):**
+  * Exibiu badge `"Exemplo local (sem escrita no banco)"`, título `"Trecho criado"`, status `"Motor de rotas recarregado (12 trechos ativos em memória)"` e botões `"Voltar ao painel"` e `"Cadastrar outro trecho"`.
+* **Cenário 9 / T4.2 Passo 8 (`#/lab/estados`, P10):**
+  * Todas as 6 variantes renderizadas: `"Calculando rotas…"`, `"Nenhuma rota encontrada"`, `"Sem conexão com o servidor"`, `"Serviço indisponível"`, `"Sessão expirada"` e `"Item não encontrado"`.
+* **Busca vazia em P01 (`Cametá` → `Alenquer`):** exibiu `"Cametá → Alenquer (0 opções)"` e `EstadoSistema` `"Nenhuma rota encontrada"`.
+* **Cenário 10 (P01 com API desligada):** após clicar `"Buscar rotas"`, exibiu `EstadoSistema` `"Sem conexão com o servidor"`, mensagem `"Não foi possível conectar à API. Verifique se o servidor FastAPI está em execução em localhost:8000."` e botão `"Tentar novamente"`.
+* **Console:** zero erros de JS não tratados em todo o fluxo.
