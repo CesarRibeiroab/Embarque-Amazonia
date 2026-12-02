@@ -34,8 +34,19 @@ def normalizar_texto(texto: Optional[str]) -> str:
     return unicodedata.normalize('NFKD', texto).encode('ascii', 'ignore').decode('utf-8').strip().lower()
 
 
-# Caminho dinâmico para a base relacional
-DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "database", "embarque.db"))
+# Caminho dinâmico para a base relacional (permite sobrescrita por EMBARQUE_DB_PATH)
+_DEFAULT_DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "database", "embarque.db"))
+DB_PATH = os.path.abspath(os.getenv("EMBARQUE_DB_PATH").strip()) if os.getenv("EMBARQUE_DB_PATH", "").strip() else _DEFAULT_DB_PATH
+
+
+def obter_db_path() -> str:
+    """Resolve dinamicamente o caminho do banco respeitando monkeypatch de DB_PATH ou EMBARQUE_DB_PATH."""
+    if DB_PATH != _DEFAULT_DB_PATH:
+        return DB_PATH
+    env_path = os.getenv("EMBARQUE_DB_PATH", "").strip()
+    if env_path:
+        return os.path.abspath(env_path)
+    return DB_PATH
 
 # Inicializa o motor de rotas
 motor = MotorRoteamentoMultimodal()
@@ -44,8 +55,9 @@ motor = MotorRoteamentoMultimodal()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Gerencia ciclo de vida da aplicação carregando a base se existente."""
-    if os.path.exists(DB_PATH):
-        motor.carregar_do_banco(DB_PATH)
+    db_path = obter_db_path()
+    if os.path.exists(db_path):
+        motor.carregar_do_banco(db_path)
     yield
 
 
@@ -221,7 +233,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.get("/api/v1/localidades", response_model=List[LocalidadeResponse], responses={503: {"model": ErroPadraoResponse}}, tags=["Passageiro - Localidades"])
 def listar_localidades(busca: Optional[str] = Query(None, description="Termo para autocompletar nome da localidade")):
-    if not os.path.exists(DB_PATH):
+    db_path = obter_db_path()
+    if not os.path.exists(db_path):
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
@@ -231,7 +244,7 @@ def listar_localidades(busca: Optional[str] = Query(None, description="Termo par
         )
 
     if not motor.localidades:
-        motor.carregar_do_banco(DB_PATH)
+        motor.carregar_do_banco(db_path)
 
     res = []
     termo_busca = normalizar_texto(busca) if busca else None
@@ -252,7 +265,8 @@ def buscar_rotas(
     criterio: Optional[str] = Query("menor_tempo", description="menor_tempo | menor_custo | mais_confiavel"),
     modais: Optional[str] = Query(None, description="Modais permitidos separados por vírgula (ex: aviao_regional,barco_regional)")
 ):
-    if not os.path.exists(DB_PATH):
+    db_path = obter_db_path()
+    if not os.path.exists(db_path):
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
@@ -262,7 +276,7 @@ def buscar_rotas(
         )
 
     if not motor.localidades:
-        motor.carregar_do_banco(DB_PATH)
+        motor.carregar_do_banco(db_path)
 
     # 1. Validação: Origem e Destino preenchidos e distintos
     origem_norm = normalizar_texto(origem)
@@ -379,7 +393,8 @@ def obter_detalhe_rota(
     Recupera os detalhes completos de uma rota específica a partir de seu ID determinístico.
     Retorna a linha do tempo discriminando paradas, horários acumulados, tempos de conexão e dados cadastrais.
     """
-    if not os.path.exists(DB_PATH):
+    db_path = obter_db_path()
+    if not os.path.exists(db_path):
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
@@ -389,7 +404,7 @@ def obter_detalhe_rota(
         )
 
     if not motor.localidades:
-        motor.carregar_do_banco(DB_PATH)
+        motor.carregar_do_banco(db_path)
 
     # 1. Validação do formato do ID
     if not id or not PADRAO_ID_ROTA.match(id):
