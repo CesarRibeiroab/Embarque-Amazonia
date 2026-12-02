@@ -105,3 +105,192 @@ T4.2 P5 reativar: 200 ativado 12
 * **Busca vazia em P01 (`Cametá` → `Alenquer`):** exibiu `"Cametá → Alenquer (0 opções)"` e `EstadoSistema` `"Nenhuma rota encontrada"`.
 * **Cenário 10 (P01 com API desligada):** após clicar `"Buscar rotas"`, exibiu `EstadoSistema` `"Sem conexão com o servidor"`, mensagem `"Não foi possível conectar à API. Verifique se o servidor FastAPI está em execução em localhost:8000."` e botão `"Tentar novamente"`.
 * **Console:** zero erros de JS não tratados em todo o fluxo.
+
+
+---
+
+## 4. Verificação complementar — A04, A05 e Layout Administrativo
+
+**Data da verificação:** 02/12/2026
+**Responsável:** Herbert
+**Branch:** `feat/admin-a04-a05`
+**Ambiente:** macOS, Safari, React/Vite, FastAPI e SQLite.
+
+### 4.1 Arquivos implementados
+
+- `web/src/components/admin/TelaCadastroOperador.jsx`
+- `web/src/components/admin/TelaCadastroLocalidade.jsx`
+- `web/src/components/admin/AdminLayout.css`
+
+### 4.2 Testes manuais realizados
+
+| ID | Cenário | Resultado |
+|---|---|---|
+| TM01 | Acesso às rotas administrativas protegidas | Aprovado |
+| TM02 | Login com credenciais válidas | Aprovado |
+| TM03 | Carregamento dos modais na A04 | Aprovado |
+| TM04 | Carregamento das localidades na A04 | Aprovado |
+| TM05 | Cadastro de operador pela API | Aprovado |
+| TM06 | Vínculo de dois modais ao mesmo operador | Aprovado |
+| TM07 | Registro e órgão emissor por modal | Aprovado no fluxo de cadastro |
+| TM08 | Cadastro da localidade Óbidos/PA | Aprovado |
+| TM09 | Envio de latitude e longitude | Aprovado |
+| TM10 | Cadastro de localidade duplicada | Aprovado |
+| TM11 | Validação de campos obrigatórios na A05 | Aprovado |
+| TM12 | Redirecionamento da A04 para A06 | Aprovado |
+| TM13 | Redirecionamento da A05 para A06 | Aprovado |
+| TM14 | Exibição da confirmação e auditoria na A06 | Aprovado |
+| TM15 | Responsividade da A04 | Aprovado |
+| TM16 | Responsividade da A05 | Aprovado |
+| TM17 | Ausência de overflow horizontal na A04 e A05 | Aprovado no teste visual |
+| TM18 | Navegação por teclado e foco visível na A05 | Aprovado |
+
+### 4.3 Dados utilizados nos testes
+
+**Localidade:**
+
+- Nome: Óbidos
+- UF: PA
+- Tipo: municipio
+- Código IBGE: 1505106
+- Latitude: -1.901667
+- Longitude: -55.518056
+
+**Operador fictício:**
+
+- Razão social: Amazônia Transporte Teste Ltda
+- Nome fantasia: Amazônia Transporte
+- Tipo: empresa_regular
+- Cidade-base: Óbidos/PA
+- Modal 1: Barco regional
+- Registro: TESTE-001
+- Órgão emissor: ANTAQ
+- Modal 2: Ônibus
+- Registro: TESTE-002
+- Órgão emissor: ANTT
+
+## 5. Roteiro Geral de Testes Manuais
+
+### 5.1 Fluxo do Passageiro — P01 a P10
+
+| Tela | Procedimento | Resultado esperado |
+|---|---|---|
+| P01 | Informar origem, destino, data e critério; buscar rotas | Apresentar resultados compatíveis com a consulta |
+| P02 | Pesquisar uma localidade pelo nome | Exibir sugestões com nome, UF e identificação da localidade |
+| P03 | Alterar critérios e selecionar modais | Aplicar os filtros selecionados à consulta |
+| P04 | Consultar a lista de resultados | Exibir até cinco opções com preço, duração, modais, conexões e recência |
+| P05 | Selecionar duas ou três rotas | Exibir comparação de preços, duração, conexões, modais e recência |
+| P06 | Abrir uma rota | Exibir a sequência de trechos e informações operacionais |
+| P07 | Selecionar um trecho | Exibir operador, terminais, horários, tarifa e informações disponíveis |
+| P08 | Abrir o mapa da rota | Exibir as localidades com coordenadas disponíveis e tratar coordenadas ausentes |
+| P09 | Salvar uma rota e consultar sem conexão | Recuperar os dados armazenados localmente em IndexedDB |
+| P10 | Simular carregamento, ausência de rotas e erros | Exibir estados apropriados e mensagens compreensíveis |
+
+### 5.2 Fluxo Administrativo — A01 a A06
+
+| Tela | Procedimento | Resultado esperado |
+|---|---|---|
+| A01 | Testar credenciais válidas e inválidas | Autenticar ou apresentar mensagem de erro |
+| A02 | Consultar o painel e acessar ações administrativas | Listar trechos e disponibilizar as ações previstas |
+| A03 | Criar, editar, desativar e reativar um trecho | Persistir os dados e atualizar o motor de rotas |
+| A04 | Cadastrar operador com múltiplos modais | Persistir operador e respectivos vínculos N:N |
+| A05 | Cadastrar localidade com coordenadas | Persistir localidade e permitir sua utilização no sistema |
+| A06 | Concluir uma operação administrativa | Exibir confirmação, resumo e informações de auditoria |
+
+### 5.3 Testes de responsividade
+
+Resoluções de referência:
+
+- Mobile: 360 x 800 px.
+- Tablet: 768 x 1024 px.
+- Desktop: 1440 x 1024 px.
+
+Checklist aplicável às telas:
+
+- [ ] Ausência de overflow horizontal da página.
+- [ ] Campos e botões completamente visíveis.
+- [ ] Adaptação dos formulários ao tamanho da tela.
+- [ ] Textos legíveis e sem sobreposição.
+- [ ] Imagens e componentes dentro dos limites da interface.
+- [ ] Preservação do fluxo mobile dos passageiros.
+- [ ] Utilização adequada do espaço no fluxo administrativo.
+
+### 5.4 Testes de acessibilidade
+
+- [ ] Navegação por teclado utilizando Tab e Shift+Tab.
+- [ ] Indicador de foco visível.
+- [ ] Rótulos associados aos campos dos formulários.
+- [ ] Contraste adequado entre texto e fundo.
+- [ ] Mensagens de erro compreensíveis.
+- [ ] Identificação dos campos obrigatórios.
+- [ ] Botões com área de interação adequada.
+- [ ] Ordem lógica dos elementos interativos.
+- [ ] Compatibilidade básica com leitores de tela.
+
+### 5.5 Testes complementares de integração
+
+- [ ] Verificar requisições sem autenticação.
+- [ ] Verificar tratamento de sessão expirada.
+- [ ] Verificar comportamento com API indisponível.
+- [ ] Verificar dados inválidos nos formulários.
+- [ ] Verificar persistência dos vínculos operador-modal.
+- [ ] Verificar limites de latitude e longitude.
+- [ ] Verificar formatos dos códigos IBGE e IATA.
+- [ ] Conferir validações dos formulários com o OpenAPI.
+- [ ] Verificar recarga do motor após operações administrativas.
+- [ ] Executar novamente os testes automatizados.
+- [ ] Executar build de produção.
+
+### 5.6 Padronização visual
+
+A base AdminLayout.css utiliza os tokens definidos em index.css:
+
+- Tipografia: Inter.
+- Cor primária: #1B5E3F.
+- Cor secundária: #1F6FB2.
+- Cor de fundo: #F7F8F7.
+- Cor de texto: #1A1A1A.
+- Cor de borda: #D1D5DB.
+- Cor de sucesso: #2E7D32.
+- Cor de alerta: #F2A900.
+- Cor de erro: #C62828.
+
+O layout permite largura máxima de 1440px no fluxo
+administrativo das telas que utilizam a classe admin-layout,
+preservando a configuração original do fluxo de passageiros.
+
+### 5.7 Pendências de validação
+
+- Conferir fidelidade visual ao protótipo no Figma.
+- Integrar os estilos compartilhados às demais telas administrativas.
+- Executar os testes gerais P01–P10 e A01–A06.
+- Revisar a Seção 4 dos artigos anônimo e identificado.
+- Reexecutar a suíte automatizada após a integração.
+
+Os resultados da seção 4 correspondem às verificações
+manuais realizadas nesta branch. Os demais cenários
+constituem o roteiro de validação geral e não representam
+testes já executados nesta etapa.
+
+
+## 6. Reexecução dos Testes Automatizados
+
+**Data:** 02/12/2026
+**Branch:** feat/admin-a04-a05
+
+| Verificação | Resultado |
+|---|---|
+| Backend Python (pytest) | 52 aprovados |
+| Frontend Node.js | 20 aprovados |
+| Total | 72 aprovados, zero falhas |
+| Build de produção | 62 módulos compilados em 400 ms |
+
+A suíte de testes existente permaneceu integralmente
+aprovada após a implementação das telas A04, A05
+e da base compartilhada AdminLayout.css.
+
+O build de produção confirmou a compilação das duas
+novas telas administrativas e de seus estilos.
+
+Foi registrado um aviso de depreciação relacionado
+ao Starlette TestClient, sem impacto nos resultados.
