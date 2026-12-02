@@ -2,13 +2,11 @@
 
 Este documento mapeia, campo a campo, os dados e operações exigidos pelas **16 telas do protótipo no Figma (`P01–P10` e `A01–A06`)** frente ao estado real verificado em `11/11/2026` no código (`api/main.py`, `api/engine/route_engine.py`), no banco (`database/schema.sql`, `database/seed.sql`) e no contrato (`docs/openapi.yaml`).
 
-> **Resumo das lacunas verificadas em execução:**
-> 1. **Localidade e Modais:** `localidade.tipo` e `localidade.codigo_iata` existem no banco (0/7 possuem `latitude` e `longitude` preenchidas), mas ainda não saem em `GET /api/v1/localidades`; não existe endpoint `GET /api/v1/modais`.
-> 2. **Trecho e Operador:** `hora_partida`, `hora_chegada_estimada`, `frequencia_descricao`, `dias_semana_mask`, `acomodacao_trecho` (`tipo`, `regime`, `valor_total_reais`), `regime_hidrico_observacao` e `operador.telefone_contato` (0/4 preenchidos no seed) existem no banco, mas não são serializados em `TrechoResponse`.
-> 3. **Conexão intermodal:** `calcular_intervalo_conexao()` calcula os minutos de espera entre trechos no motor, mas esse valor não é retornado discriminadamente na resposta JSON de `OpcaoRota`.
-> 4. **Rota e Contrato:** não existe cálculo de hora/data prevista de chegada da rota completa; `GET /api/v1/rotas/{id}` consta no `openapi.yaml` e não no `main.py`; o parâmetro `modais` no contrato não enumera formalmente os 10 códigos canônicos.
-> 5. **Cadastro administrativo (A01–A06):** login (`bearerAuth`), CRUD de localidades, CRUD completo de operadores/trechos e gatilho de recarga idempotente do motor em memória após mutação constam apenas parcialmente no contrato (`GET/POST /trechos`, `POST /operadores`) e não existem no código Python.
-> 6. **Uso Offline (P09):** depende exclusivamente do front-end (IndexedDB indexado pelo `id` determinístico `rota-t{ids}`), pois a API é stateless por requisição.
+> **Resumo das lacunas (atualizado em 01/12/2026 após entrega de backend WP2):**
+> 1. **Localidade e Modais:** `GET /api/v1/localidades` já expõe `tipo`, `codigo_ibge`, `codigo_iata`, `latitude`, `longitude` e `ativo`; `GET /api/v1/modais` implementado. (`latitude` e `longitude` aguardam preenchimento no `database/seed.sql` pelo Fernando).
+> 2. **Trecho e Operador:** todos os campos de P06/P07 (`hora_partida`, `hora_chegada_estimada`, offsets, `acomodacoes`, `regime_hidrico_observacao`, `telefone_contato`) e as coordenadas aditivas de mapa (`origem_latitude`, `destino_latitude` etc.) estão implementados na API.
+> 3. **Cadastro administrativo (A01–A06):** `POST /api/v1/auth/login` (JWT de demonstração), `GET/POST /api/v1/trechos`, `GET/PATCH /api/v1/trechos/{id}`, `GET/POST /api/v1/operadores` e `POST /api/v1/localidades` com recarga atômica do motor (`motor.recarregar()`) estão **implementados na API**. Faltam apenas `PUT /api/v1/localidades/{id}` e as telas UI `A02–A05` (Fernando/Herbert) e `P08–P09` (Lucas).
+> 4. **Uso Offline (P09):** depende exclusivamente do front-end (IndexedDB indexado pelo `id` determinístico `rota-t{ids}`), pois a API é stateless por requisição.
 
 ---
 
@@ -46,12 +44,12 @@ Este documento mapeia, campo a campo, os dados e operações exigidos pelas **16
 
 | Tela | Campo / Funcionalidade Necessária | Existe hoje na API? | Onde está hoje | Endpoint ou Campo Proposto | Semana Prevista |
 |---|---|---|---|---|---|
-| **A01 — Login Administrativo** | Autenticação de operador/moderador com token JWT | **Não** | Contrato (`components.securitySchemes.bearerAuth`) | Criar `POST /api/v1/auth/login` e dependência JWT nas rotas `/trechos`, `/operadores` e `/localidades` | Semana 2 |
-| **A02 — Painel de Trechos** | Listagem administrativa completa (`GET /api/v1/trechos` com filtro `operador_id`) | **Não** | Contrato (`openapi.yaml`), ausente em `main.py` | Implementar `GET /api/v1/trechos` retornando `TrechoDetalhado` (incl. `sentido`, horários e status) | Semana 2 |
-| **A02 — Painel de Trechos** | Edição, desativação ou remoção de trecho | **Não** | Banco (`ativo`) | Criar `PUT /api/v1/trechos/{id}` e `PATCH /api/v1/trechos/{id}/status` | Semana 2 |
-| **A03 — Cadastro de Trecho** | Inserção de novo trecho (`POST /api/v1/trechos`) + horários + acomodações (`regime`, `sentido`) | **Não** | Contrato (`POST /api/v1/trechos` parcial sem horários/acomodações), Banco | Implementar `POST /api/v1/trechos` expandido com `sentido`, `horarios` e `acomodacoes` | Semana 2 |
-| **A04 — Cadastro de Operador** | Inserção de operador/cooperativa e vínculo N:N `operador_modal` (`POST /api/v1/operadores`) | **Não** | Contrato (`POST /api/v1/operadores` básico) e Banco (`operador_modal`) | Implementar `GET / POST /api/v1/operadores` com lista de `modais_operados` e `telefone_contato` | Semana 2 |
+| **A01 — Login Administrativo** | Autenticação de operador/moderador com token JWT | **Sim (Entrega 03/12)** | `api/auth.py` e `api/main.py` (`POST /api/v1/auth/login`) | Credencial de demonstração via env e `exigir_admin` nas rotas protegidas | Semana 2 (03/12) |
+| **A02 — Painel de Trechos** | Listagem administrativa completa (`GET /api/v1/trechos` com filtros `operador_id`, `ativo`, `busca`) | **Sim (Entrega 03/12)** | `api/main.py` e `api/repositorio.py` | Implementado `GET /api/v1/trechos` com `dias_desde_atualizacao` e `desatualizado` | Semana 2 (03/12) |
+| **A02 — Painel de Trechos** | Edição, desativação ou remoção lógica de trecho | **Sim (Entrega 03/12)** | `api/main.py` (`PATCH /api/v1/trechos/{id}`) | Suporte a atualização parcial, substituição de listas e `ativo: true/false` | Semana 2 (03/12) |
+| **A03 — Cadastro de Trecho** | Inserção/leitura de trecho (`POST /api/v1/trechos` e `GET /api/v1/trechos/{id}`) + horários + acomodações | **Sim (Entrega 03/12)** | `api/main.py` e `api/repositorio.py` | Grava `trecho`, `horario_operacao` e `acomodacao_trecho` na mesma transação | Semana 2 (03/12) |
+| **A04 — Cadastro de Operador** | Listagem e inserção de operador/cooperativa e vínculo N:N `operador_modal` | **Sim (Entrega 03/12)** | `api/main.py` (`GET / POST /api/v1/operadores`) | Lista e grava `operador` + `operador_modal` com validações | Semana 2 (03/12) |
 | **A04 — Cadastro de Operador** | Upload de documento comprovante de outorga | **Não** | Protótipo Figma | Fora do MVP (registrar apenas número/órgão emissor em `operador_modal`) | Fora do MVP |
-| **A05 — Cadastro de Localidade** | Inserção e edição de localidade (`nome`, `uf`, `tipo`, `codigo_ibge`, `codigo_iata`, `latitude`, `longitude`) | **Não** | Banco (`tabela localidade`) | Criar `POST /api/v1/localidades` e `PUT /api/v1/localidades/{id}` protegidos por JWT | Semana 2 |
+| **A05 — Cadastro de Localidade** | Inserção de localidade (`POST /api/v1/localidades`) | **Sim (Entrega 03/12)** | `api/main.py` e `api/repositorio.py` | Implementado `POST /api/v1/localidades` (falta apenas `PUT /localidades/{id}` se necessário) | Semana 2 (03/12) |
 | **A05 — Cadastro de Localidade** | Vínculo / Ponto de Transbordo como entidade própria com distância | **Não** | Protótipo Figma | Fora do MVP (conexão representada pelo intervalo temporal entre trechos) | Fora do MVP |
-| **A06 — Confirmação e Auditoria** | Recarga automática/idempotente do grafo em memória após gravação no SQLite | **Não** | Motor (`carregar_do_banco()` já é idempotente), sem chamada após escrita | Invocar `motor.carregar_do_banco(DB_PATH)` ao final de `POST/PUT` em trechos/localidades/operadores | Semana 2 |
+| **A06 — Confirmação e Auditoria** | Recarga automática/atômica do grafo em memória após gravação no SQLite | **Sim (Entrega 03/12)** | Motor (`motor.recarregar()` com `threading.RLock`) | Chamado após cada commit em `/trechos`, `/localidades` e `/operadores`, devolvendo `auditoria` | Semana 2 (03/12) |
