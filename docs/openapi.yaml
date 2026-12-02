@@ -10,7 +10,7 @@ info:
     1. **menor_tempo**: Minimização do tempo total de deslocamento e conexões.
     2. **menor_custo**: Minimização da tarifa monetária acumulada.
     3. **mais_confiavel**: Maximização da confiabilidade baseada na recência da atualização dos dados.
-  version: 1.0.0
+  version: 1.2.0
   contact:
     name: César Augusto Borges Ribeiro (Coordenação Técnica)
     email: cesar24070011@aluno.cesupa.br
@@ -26,10 +26,129 @@ tags:
     description: Consulta e planejamento de rotas multimodais
   - name: Passageiro - Localidades
     description: Catálogo de municípios e portos atendidos
+  - name: Passageiro - Modais
+    description: Catálogo dos 10 modais regionais canônicos
+  - name: Administrador - Autenticação
+    description: Login de demonstração para o painel administrativo (Tela A01)
   - name: Administrador - Cadastro
     description: Endpoints para alimentação e manutenção da malha por operadores (Telas A01-A06)
 
 paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Administrador - Autenticação
+      summary: Autenticar administrador/operador de demonstração (Tela A01)
+      description: Emite token JWT HS256 de demonstração com validade de 8 horas (28800 s).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequisicao'
+            example:
+              email: "admin@embarque.local"
+              senha: "admin123"
+      responses:
+        '200':
+          description: Autenticação realizada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResposta'
+              examples:
+                login_ok:
+                  summary: Login válido
+                  value:
+                    access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbkBlbWJhcnF1ZS5sb2NhbCIsImV4cCI6MTk5OTk5OTk5OX0.exemplo"
+                    token_type: "bearer"
+                    expires_in: 28800
+        '401':
+          description: Credenciais inválidas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+              examples:
+                login_invalido:
+                  summary: E-mail ou senha incorretos
+                  value:
+                    codigo: "CREDENCIAIS_INVALIDAS"
+                    mensagem: "E-mail ou senha incorretos."
+        '422':
+          description: Corpo ausente ou inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+              example:
+                codigo: "PARAMETRO_INVALIDO"
+                mensagem: "Parâmetro inválido ou ausente: email e senha são obrigatórios."
+
+  /api/v1/modais:
+    get:
+      tags:
+        - Passageiro - Modais
+      summary: Listar os 10 modais regionais canônicos (Tela P03 / A03 / A04)
+      responses:
+        '200':
+          description: Lista de modais retornada com sucesso
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Modal'
+              examples:
+                modais_lista:
+                  summary: 10 modais canônicos
+                  value:
+                    - id: 1
+                      codigo: "barco_regional"
+                      nome: "Barco regional"
+                      categoria: "fluvial"
+                    - id: 2
+                      codigo: "voadeira"
+                      nome: "Voadeira"
+                      categoria: "fluvial"
+                    - id: 3
+                      codigo: "balsa_pequena"
+                      nome: "Balsa pequena"
+                      categoria: "fluvial"
+                    - id: 4
+                      codigo: "balsa_grande"
+                      nome: "Balsa grande"
+                      categoria: "fluvial"
+                    - id: 5
+                      codigo: "carro"
+                      nome: "Carro"
+                      categoria: "rodoviario"
+                    - id: 6
+                      codigo: "onibus"
+                      nome: "Ônibus"
+                      categoria: "rodoviario"
+                    - id: 7
+                      codigo: "moto_taxi"
+                      nome: "Moto-táxi"
+                      categoria: "rodoviario"
+                    - id: 8
+                      codigo: "aviao_regional"
+                      nome: "Avião regional"
+                      categoria: "aereo"
+                    - id: 9
+                      codigo: "taxi_aereo"
+                      nome: "Táxi aéreo"
+                      categoria: "aereo"
+                    - id: 10
+                      codigo: "helicoptero"
+                      nome: "Helicóptero"
+                      categoria: "aereo"
+        '503':
+          description: Base relacional indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
   /api/v1/localidades:
     get:
       tags:
@@ -85,6 +204,90 @@ paths:
                       nome: "Alenquer"
                       uf: "PA"
                       e_polo_regional: false
+                localidades_com_coordenadas:
+                  summary: Localidades com campos estendidos e coordenadas (P08 / A05)
+                  value:
+                    - id: 1
+                      nome: "Belém"
+                      uf: "PA"
+                      tipo: "polo_regional"
+                      codigo_ibge: "1501402"
+                      codigo_iata: "BEL"
+                      latitude: -1.455833
+                      longitude: -48.503889
+                      e_polo_regional: true
+                      ativo: true
+                    - id: 3
+                      nome: "Santarém"
+                      uf: "PA"
+                      tipo: "polo_regional"
+                      codigo_ibge: "1506807"
+                      codigo_iata: "STM"
+                      latitude: -2.443056
+                      longitude: -54.708333
+                      e_polo_regional: true
+                      ativo: true
+        '503':
+          description: Base relacional indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+    post:
+      tags:
+        - Administrador - Cadastro
+      summary: Cadastrar nova localidade (Tela A05)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NovaLocalidadeRequisicao'
+            example:
+              nome: "Óbidos"
+              uf: "PA"
+              tipo: "municipio"
+              codigo_ibge: "1505106"
+              codigo_iata: null
+              latitude: -1.901667
+              longitude: -55.518056
+              e_polo_regional: false
+      responses:
+        '201':
+          description: Localidade cadastrada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalidadeEscritaResposta'
+        '401':
+          description: Token ausente ou inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '409':
+          description: Localidade duplicada (mesmo nome sem acento e UF)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+              example:
+                codigo: "CONFLITO"
+                mensagem: "Localidade 'Óbidos/PA' já está cadastrada."
+        '422':
+          description: Parâmetro inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '503':
+          description: Base relacional indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
 
   /api/v1/rotas:
     get:
@@ -454,6 +657,8 @@ paths:
       tags:
         - Administrador - Cadastro
       summary: Listar trechos cadastrados (Tela A02 - Painel Administrativo)
+      security:
+        - bearerAuth: []
       parameters:
         - name: operador_id
           in: query
@@ -461,19 +666,45 @@ paths:
           schema:
             type: integer
             example: 1
+        - name: ativo
+          in: query
+          required: false
+          schema:
+            type: boolean
+            example: true
+        - name: busca
+          in: query
+          required: false
+          schema:
+            type: string
+            example: "Belém"
       responses:
         '200':
-          description: Lista de trechos cadastrados
+          description: Lista completa de trechos cadastrados (inclusive inativos)
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/TrechoDetalhado'
+        '401':
+          description: Token ausente ou inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '503':
+          description: Base relacional indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
     post:
       tags:
         - Administrador - Cadastro
       summary: Cadastrar novo trecho na malha (Tela A03)
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -482,17 +713,226 @@ paths:
               $ref: '#/components/schemas/NovoTrechoRequisicao'
       responses:
         '201':
-          description: Trecho criado com sucesso
+          description: Trecho criado com sucesso e motor recarregado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrechoEscritaResposta'
+              examples:
+                trecho_criado:
+                  summary: Trecho criado com auditoria
+                  value:
+                    id: 13
+                    origem_id: 1
+                    destino_id: 3
+                    origem_nome: "Belém"
+                    destino_nome: "Santarém"
+                    operador_id: 2
+                    operador_nome: "Azul"
+                    modal_id: 8
+                    modal_nome: "Avião regional"
+                    modal_categoria: "aereo"
+                    sentido: "ida"
+                    terminal_origem_nome: "Aeroporto de Belém"
+                    terminal_destino_nome: "Aeroporto de Santarém"
+                    distancia_km: null
+                    duracao_estimada_minutos: 80
+                    tarifa_base_reais: 540.00
+                    tempo_conexao_espera_minutos: 45
+                    regime_hidrico_observacao: "Voo regional."
+                    ativo: true
+                    data_ultima_atualizacao: "2026-12-01"
+                    dias_desde_atualizacao: 0
+                    desatualizado: false
+                    horarios:
+                      - hora_partida: "08:00"
+                        hora_chegada_estimada: "09:20"
+                        dias_semana_mask: 127
+                        frequencia_descricao: "Diário"
+                    acomodacoes:
+                      - tipo: "assento_padrao"
+                        regime: "fixo"
+                        valor_total_reais: 540.00
+                        descricao: null
+                    auditoria:
+                      acao: "criado"
+                      atualizado_em: "2026-12-01T10:00:00"
+                      motor_recarregado: true
+                      trechos_ativos_no_motor: 12
+        '401':
+          description: Token ausente ou inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '404':
+          description: Localidade, operador ou modal inexistente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '422':
+          description: Erro de validação de campo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+              examples:
+                trecho_422:
+                  summary: Origem igual ao destino
+                  value:
+                    codigo: "PARAMETRO_INVALIDO"
+                    mensagem: "Parâmetro inválido: destino_id deve ser diferente de origem_id."
+        '503':
+          description: Base relacional indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+
+  /api/v1/trechos/{id}:
+    get:
+      tags:
+        - Administrador - Cadastro
+      summary: Obter detalhes administrativos de um trecho (Tela A03 em modo edição)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Trecho detalhado retornado com sucesso
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TrechoDetalhado'
+        '401':
+          description: Token ausente ou inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '404':
+          description: Trecho não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '503':
+          description: Base relacional indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+    patch:
+      tags:
+        - Administrador - Cadastro
+      summary: Atualizar parcialmente ou ativar/desativar um trecho (Telas A02 e A03)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchTrechoRequisicao'
+      responses:
+        '200':
+          description: Trecho atualizado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrechoEscritaResposta'
+        '401':
+          description: Token ausente ou inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '404':
+          description: Trecho ou recurso relacionado não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '422':
+          description: Parâmetro inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '503':
+          description: Base relacional indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
 
   /api/v1/operadores:
+    get:
+      tags:
+        - Administrador - Cadastro
+      summary: Listar operadores e seus modais vinculados (Telas A03 e A04)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de operadores retornada com sucesso
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Operador'
+              examples:
+                operadores_lista:
+                  summary: Lista de operadores canônicos
+                  value:
+                    - id: 1
+                      razao_social: "Amazon Star Navegações Ltda"
+                      nome_fantasia: "Amazon Star"
+                      cnpj_cpf: null
+                      tipo_operador: "empresa_regular"
+                      telefone_contato: "(91) 99100-0001"
+                      email_contato: null
+                      cidade_base_id: 1
+                      ativo: true
+                      modais:
+                        - modal_id: 1
+                          codigo: "barco_regional"
+                          nome: "Barco regional"
+                          numero_registro: "ANTAQ-001"
+                          orgao_emissor: "ANTAQ"
+        '401':
+          description: Token ausente ou inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '503':
+          description: Base relacional indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
     post:
       tags:
         - Administrador - Cadastro
-      summary: Cadastrar operador ou cooperativa (Tela A04)
+      summary: Cadastrar operador ou cooperativa e vínculos N:N (Tela A04)
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -505,7 +945,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Operador'
+                $ref: '#/components/schemas/OperadorEscritaResposta'
+        '401':
+          description: Token ausente ou inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '404':
+          description: Modal ou localidade base não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '422':
+          description: Parâmetro inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '503':
+          description: Base relacional indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
 
 components:
   schemas:
@@ -521,7 +985,33 @@ components:
         uf:
           type: string
           example: "PA"
+        tipo:
+          type: string
+          nullable: true
+          enum: [municipio, polo_regional, porto, aeroporto, comunidade, terminal_rodoviario]
+          example: "polo_regional"
+        codigo_ibge:
+          type: string
+          nullable: true
+          example: "1501402"
+        codigo_iata:
+          type: string
+          nullable: true
+          example: "BEL"
+        latitude:
+          type: number
+          format: float
+          nullable: true
+          example: -1.455833
+        longitude:
+          type: number
+          format: float
+          nullable: true
+          example: -48.503889
         e_polo_regional:
+          type: boolean
+          example: true
+        ativo:
           type: boolean
           example: true
 
@@ -542,6 +1032,28 @@ components:
           enum: [fluvial, rodoviario, aereo]
           example: "fluvial"
 
+    ModalOperadorItem:
+      type: object
+      properties:
+        modal_id:
+          type: integer
+          example: 1
+        codigo:
+          type: string
+          example: "barco_regional"
+        nome:
+          type: string
+          example: "Barco regional"
+        numero_registro:
+          type: string
+          nullable: true
+          example: "ANTAQ-001"
+        orgao_emissor:
+          type: string
+          nullable: true
+          enum: [ANTAQ, ANTT, ANAC, CAPITANIA_MARINHA, MUNICIPAL]
+          example: "ANTAQ"
+
     Operador:
       type: object
       properties:
@@ -553,10 +1065,35 @@ components:
           example: "Amazon Star Navegações Ltda"
         nome_fantasia:
           type: string
+          nullable: true
           example: "Amazon Star"
+        cnpj_cpf:
+          type: string
+          nullable: true
+          example: null
         tipo_operador:
           type: string
+          enum: [empresa_regular, cooperativa, autonomo_associado, governamental]
           example: "empresa_regular"
+        telefone_contato:
+          type: string
+          nullable: true
+          example: "(91) 99100-0001"
+        email_contato:
+          type: string
+          nullable: true
+          example: null
+        cidade_base_id:
+          type: integer
+          nullable: true
+          example: 1
+        ativo:
+          type: boolean
+          example: true
+        modais:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModalOperadorItem'
 
     AcomodacaoItem:
       type: object
@@ -656,6 +1193,34 @@ components:
           type: integer
           nullable: true
           example: 280
+        origem_localidade_id:
+          type: integer
+          nullable: true
+          example: 1
+        destino_localidade_id:
+          type: integer
+          nullable: true
+          example: 3
+        origem_latitude:
+          type: number
+          format: float
+          nullable: true
+          example: -1.455833
+        origem_longitude:
+          type: number
+          format: float
+          nullable: true
+          example: -48.503889
+        destino_latitude:
+          type: number
+          format: float
+          nullable: true
+          example: -2.443056
+        destino_longitude:
+          type: number
+          format: float
+          nullable: true
+          example: -54.708333
 
     OpcaoRota:
       type: object
@@ -753,6 +1318,110 @@ components:
           items:
             $ref: '#/components/schemas/OpcaoRota'
 
+    BlocoAuditoria:
+      type: object
+      properties:
+        acao:
+          type: string
+          enum: [criado, atualizado, ativado, desativado]
+          example: "criado"
+        atualizado_em:
+          type: string
+          example: "2026-12-01T10:00:00"
+        motor_recarregado:
+          type: boolean
+          example: true
+        trechos_ativos_no_motor:
+          type: integer
+          example: 11
+
+    LoginRequisicao:
+      type: object
+      required: [email, senha]
+      properties:
+        email:
+          type: string
+          format: email
+          example: "admin@embarque.local"
+        senha:
+          type: string
+          example: "admin123"
+
+    LoginResposta:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: "bearer"
+        expires_in:
+          type: integer
+          example: 28800
+
+    NovaLocalidadeRequisicao:
+      type: object
+      required: [nome, uf, tipo]
+      properties:
+        nome:
+          type: string
+          example: "Óbidos"
+        uf:
+          type: string
+          minLength: 2
+          maxLength: 2
+          example: "PA"
+        tipo:
+          type: string
+          enum: [municipio, polo_regional, porto, aeroporto, comunidade, terminal_rodoviario]
+          example: "municipio"
+        codigo_ibge:
+          type: string
+          nullable: true
+        codigo_iata:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          format: float
+          nullable: true
+        longitude:
+          type: number
+          format: float
+          nullable: true
+        e_polo_regional:
+          type: boolean
+          default: false
+
+    LocalidadeEscritaResposta:
+      allOf:
+        - $ref: '#/components/schemas/Localidade'
+        - type: object
+          properties:
+            auditoria:
+              $ref: '#/components/schemas/BlocoAuditoria'
+
+    HorarioEscritaItem:
+      type: object
+      required: [hora_partida, dias_semana_mask]
+      properties:
+        hora_partida:
+          type: string
+          example: "08:00"
+        hora_chegada_estimada:
+          type: string
+          nullable: true
+          example: "09:20"
+        dias_semana_mask:
+          type: integer
+          minimum: 1
+          maximum: 127
+          example: 127
+        frequencia_descricao:
+          type: string
+          nullable: true
+          example: "Diário"
+
     TrechoDetalhado:
       type: object
       properties:
@@ -763,14 +1432,67 @@ components:
           type: integer
         destino_id:
           type: integer
+        origem_nome:
+          type: string
+        destino_nome:
+          type: string
         operador_id:
           type: integer
+        operador_nome:
+          type: string
         modal_id:
           type: integer
+        modal_nome:
+          type: string
+        modal_categoria:
+          type: string
+          enum: [fluvial, rodoviario, aereo]
+        sentido:
+          type: string
+          enum: [ida, volta, circular]
+        terminal_origem_nome:
+          type: string
+          nullable: true
+        terminal_destino_nome:
+          type: string
+          nullable: true
+        distancia_km:
+          type: number
+          nullable: true
         duracao_estimada_minutos:
           type: integer
         tarifa_base_reais:
           type: number
+        tempo_conexao_espera_minutos:
+          type: integer
+        regime_hidrico_observacao:
+          type: string
+          nullable: true
+        ativo:
+          type: boolean
+        data_ultima_atualizacao:
+          type: string
+          format: date
+        dias_desde_atualizacao:
+          type: integer
+        desatualizado:
+          type: boolean
+        horarios:
+          type: array
+          items:
+            $ref: '#/components/schemas/HorarioEscritaItem'
+        acomodacoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AcomodacaoItem'
+
+    TrechoEscritaResposta:
+      allOf:
+        - $ref: '#/components/schemas/TrechoDetalhado'
+        - type: object
+          properties:
+            auditoria:
+              $ref: '#/components/schemas/BlocoAuditoria'
 
     NovoTrechoRequisicao:
       type: object
@@ -787,19 +1509,107 @@ components:
           example: 1
         destino_id:
           type: integer
-          example: 2
+          example: 3
         operador_id:
           type: integer
-          example: 1
+          example: 2
+        modal_id:
+          type: integer
+          example: 8
+        sentido:
+          type: string
+          enum: [ida, volta, circular]
+          default: ida
+        terminal_origem_nome:
+          type: string
+          nullable: true
+        terminal_destino_nome:
+          type: string
+          nullable: true
+        distancia_km:
+          type: number
+          nullable: true
+        duracao_estimada_minutos:
+          type: integer
+          example: 80
+        tarifa_base_reais:
+          type: number
+          example: 540.00
+        tempo_conexao_espera_minutos:
+          type: integer
+          default: 45
+        regime_hidrico_observacao:
+          type: string
+          nullable: true
+        ativo:
+          type: boolean
+          default: true
+        horarios:
+          type: array
+          items:
+            $ref: '#/components/schemas/HorarioEscritaItem'
+        acomodacoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AcomodacaoItem'
+
+    PatchTrechoRequisicao:
+      type: object
+      properties:
+        origem_id:
+          type: integer
+        destino_id:
+          type: integer
+        operador_id:
+          type: integer
+        modal_id:
+          type: integer
+        sentido:
+          type: string
+          enum: [ida, volta, circular]
+        terminal_origem_nome:
+          type: string
+          nullable: true
+        terminal_destino_nome:
+          type: string
+          nullable: true
+        distancia_km:
+          type: number
+          nullable: true
+        duracao_estimada_minutos:
+          type: integer
+        tarifa_base_reais:
+          type: number
+        tempo_conexao_espera_minutos:
+          type: integer
+        regime_hidrico_observacao:
+          type: string
+          nullable: true
+        ativo:
+          type: boolean
+        horarios:
+          type: array
+          items:
+            $ref: '#/components/schemas/HorarioEscritaItem'
+        acomodacoes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AcomodacaoItem'
+
+    ModalOperadorVinculoInput:
+      type: object
+      required: [modal_id]
+      properties:
         modal_id:
           type: integer
           example: 1
-        duracao_estimada_minutos:
-          type: integer
-          example: 8400
-        tarifa_base_reais:
-          type: number
-          example: 350.00
+        numero_registro:
+          type: string
+          nullable: true
+        orgao_emissor:
+          type: string
+          nullable: true
+          enum: [ANTAQ, ANTT, ANAC, CAPITANIA_MARINHA, MUNICIPAL]
 
     NovoOperadorRequisicao:
       type: object
@@ -810,10 +1620,37 @@ components:
         razao_social:
           type: string
           example: "Amazon Star Navegações Ltda"
+        nome_fantasia:
+          type: string
+          nullable: true
+        cnpj_cpf:
+          type: string
+          nullable: true
         tipo_operador:
           type: string
-          enum: [empresa_regular, cooperativa, autonomo_associado]
+          enum: [empresa_regular, cooperativa, autonomo_associado, governamental]
           example: "empresa_regular"
+        telefone_contato:
+          type: string
+          nullable: true
+        email_contato:
+          type: string
+          nullable: true
+        cidade_base_id:
+          type: integer
+          nullable: true
+        modais:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModalOperadorVinculoInput'
+
+    OperadorEscritaResposta:
+      allOf:
+        - $ref: '#/components/schemas/Operador'
+        - type: object
+          properties:
+            auditoria:
+              $ref: '#/components/schemas/BlocoAuditoria'
 
     ErroPadrao:
       type: object
