@@ -10,6 +10,8 @@ import {
 } from './utils/format';
 import useComparacao from './hooks/useComparacao';
 import BarraComparacao from './components/BarraComparacao';
+import EstadoSistema from './components/EstadoSistema';
+import { variantePorErro } from './api/estados';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
 
@@ -95,13 +97,19 @@ export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
       }
 
       if (!res.ok) {
-        setErro(data?.mensagem || 'Não foi possível consultar as rotas solicitadas.');
+        setErro({
+          status: res.status,
+          mensagem: data?.mensagem || 'Não foi possível consultar as rotas solicitadas.',
+        });
         setResultado(null);
       } else {
         setResultado(data);
       }
     } catch {
-      setErro('Não foi possível conectar à API. Verifique se o servidor FastAPI está em execução em localhost:8000.');
+      setErro({
+        status: 0,
+        mensagem: 'Não foi possível conectar à API. Verifique se o servidor FastAPI está em execução em localhost:8000.',
+      });
       setResultado(null);
     } finally {
       setCarregando(false);
@@ -239,15 +247,21 @@ export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
       </form>
 
       {carregando && (
-        <div className="status-box status-loading" role="status">
-          Consultando rotas multimodais disponíveis...
-        </div>
+        <EstadoSistema
+          variante="carregando"
+          mensagem="Consultando rotas multimodais disponíveis..."
+        />
       )}
 
       {erro && (
-        <div className="status-box status-error" role="alert">
-          {erro}
-        </div>
+        <EstadoSistema
+          variante={typeof erro === 'object' ? variantePorErro(erro) : 'erro_rede'}
+          mensagem={typeof erro === 'object' ? erro.mensagem : erro}
+          acaoPrincipal={{
+            rotulo: 'Tentar novamente',
+            onClick: buscarRotas,
+          }}
+        />
       )}
 
       {!carregando && resultado && (
@@ -258,9 +272,10 @@ export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
           </h2>
 
           {rotasFiltradas.length === 0 ? (
-            <div className="status-box status-empty">
-              Nenhuma rota encontrada para este itinerário com os critérios selecionados.
-            </div>
+            <EstadoSistema
+              variante="vazio"
+              mensagem="Nenhuma rota encontrada para este itinerário com os critérios selecionados."
+            />
           ) : (
             <div className="cards-list">
               {rotasFiltradas.map((rota) => {

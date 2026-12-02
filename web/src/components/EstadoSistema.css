@@ -1,0 +1,112 @@
+.estado-sistema {
+  background: #ffffff;
+  border: 1px solid var(--cor-borda, #d1d5db);
+  border-radius: 10px;
+  padding: 20px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.estado-sistema--erro_rede,
+.estado-sistema--indisponivel,
+.estado-sistema--nao_autenticado {
+  border-color: #f3c6c6;
+  background: #fff9f9;
+}
+
+.estado-sistema--vazio,
+.estado-sistema--nao_encontrado {
+  border-color: #e5e7eb;
+  background: #fafafa;
+}
+
+.estado-icone {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.estado-titulo {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--cor-texto, #1a1a1a);
+}
+
+.estado-mensagem {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--cor-texto-sec, #6b7280);
+  max-width: 340px;
+  line-height: 1.45;
+}
+
+.estado-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.estado-btn-primario {
+  background: var(--cor-primaria, #1b5e3f);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.estado-btn-secundario {
+  background: #ffffff;
+  color: var(--cor-primaria, #1b5e3f);
+  border: 1px solid var(--cor-primaria, #1b5e3f);
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.estado-skeleton-card {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.estado-skeleton-linha {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%);
+  background-size: 200% 100%;
+  animation: estado-shimmer 1.4s infinite linear;
+}
+
+.estado-skeleton-linha--curta {
+  width: 45%;
+}
+
+.estado-skeleton-linha--media {
+  width: 75%;
+}
+
+.estado-skeleton-linha--longa {
+  width: 100%;
+}
+
+@keyframes estado-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}

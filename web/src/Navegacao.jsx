@@ -1,6 +1,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import App from './App.jsx';
 import TelaDetalheRota from './components/TelaDetalheRota.jsx';
+import LabEstados from './components/LabEstados.jsx';
 import { rota1OpcaoC } from './fixtures/rota1_opcao_c.js';
 import { resolverRotaHash } from './navegacao/rotas.js';
 import { estaAutenticado, limparSessao } from './api/sessao.js';
@@ -14,7 +15,6 @@ const modulosTelas = import.meta.glob([
   './components/TelaDetalheTrecho.jsx',
   './components/TelaMapaRota.jsx',
   './components/TelaRotasSalvas.jsx',
-  './components/EstadoSistema.jsx',
   './components/admin/Tela*.jsx',
 ]);
 
@@ -149,6 +149,21 @@ export default function Navegacao() {
         parametros={rotaResolvida.parametros}
       />
     );
+  }
+
+  if (rotaResolvida.nome === 'lab_estados') {
+    return <LabEstados navegar={navegar} />;
+  }
+
+  if (rotaResolvida.nome === 'lab_a06') {
+    if (TelaConfirmacaoLazy) {
+      return (
+        <Suspense fallback={<div className="detalhe-estado-box">Carregando laboratório A06...</div>}>
+          <TelaConfirmacaoLazy navegar={navegar} parametros={rotaResolvida.parametros} modoLab />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela A06 (Laboratório)" arquivoEsperado="web/src/components/admin/TelaConfirmacao.jsx" onVoltar={handleVoltarParaBusca} />;
   }
 
   if (rotaResolvida.nome === 'detalhe_rota') {
