@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 import os
 import sqlite3
+import threading
 from typing import List, Dict, Optional, Tuple, Any
 
 
@@ -36,6 +37,12 @@ class Localidade:
     nome: str
     uf: str
     polo_regional: bool = False
+    tipo: Optional[str] = None
+    codigo_ibge: Optional[str] = None
+    codigo_iata: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    ativo: bool = True
 
 
 @dataclass
@@ -335,120 +342,161 @@ def montar_opcao_rota(
 
 class MotorRoteamentoMultimodal:
     def __init__(self):
+        self._lock = threading.RLock()
+        self._db_path: Optional[str] = None
         self.localidades: Dict[int, Localidade] = {}
         self.adjacencia: Dict[int, List[Trecho]] = {}
         self.trechos_por_id: Dict[int, Trecho] = {}
 
     def adicionar_localidade(self, loc: Localidade):
-        self.localidades[loc.id] = loc
-        if loc.id not in self.adjacencia:
-            self.adjacencia[loc.id] = []
+        with self._lock:
+            self.localidades[loc.id] = loc
+            if loc.id not in self.adjacencia:
+                self.adjacencia[loc.id] = []
 
     def adicionar_trecho(self, trecho: Trecho):
-        if trecho.origem_id not in self.adjacencia:
-            self.adjacencia[trecho.origem_id] = []
-        self.adjacencia[trecho.origem_id].append(trecho)
-        self.trechos_por_id[trecho.id] = trecho
+        with self._lock:
+            if trecho.origem_id not in self.adjacencia:
+                self.adjacencia[trecho.origem_id] = []
+            self.adjacencia[trecho.origem_id].append(trecho)
+            self.trechos_por_id[trecho.id] = trecho
 
     def carregar_do_banco(self, db_path: str):
         """
         Carrega localidades, acomodações, horários e trechos diretamente do banco SQLite.
-        A recarga é idempotente e limpa todas as estruturas em memória antes de recarregar.
+        Monta as estruturas em variáveis locais e realiza troca atômica sob Lock,
+        evitando que leituras concorrentes vejam o grafo vazio durante a recarga.
         """
-        self.localidades.clear()
-        self.adjacencia.clear()
-        self.trechos_por_id.clear()
+        novas_localidades: Dict[int, Localidade] = {}
+        nova_adjacencia: Dict[int, List[Trecho]] = {}
+        novos_trechos_por_id: Dict[int, Trecho] = {}
 
         con = sqlite3.connect(db_path)
-        cur = con.cursor()
+        try:
+            cur = con.cursor()
 
-        # 1. Carregar localidades
-        for row in cur.execute("SELECT id, nome, uf, e_polo_regional FROM localidade WHERE ativo = 1"):
-            self.adicionar_localidade(Localidade(row[0], row[1], row[2], bool(row[3])))
-
-        # 2. Carregar acomodações agrupadas por trecho
-        acomodacoes_por_trecho: Dict[int, List[Dict[str, Any]]] = {}
-        for row_ac in cur.execute("SELECT trecho_id, tipo, regime, valor_total_reais, descricao FROM acomodacao_trecho ORDER BY id ASC"):
-            t_id = row_ac[0]
-            if t_id not in acomodacoes_por_trecho:
-                acomodacoes_por_trecho[t_id] = []
-            acomodacoes_por_trecho[t_id].append({
-                "tipo": row_ac[1],
-                "regime": row_ac[2] or "fixo",
-                "valor_total_reais": float(row_ac[3]),
-                "descricao": row_ac[4] or ""
-            })
-
-        # 3. Carregar horários: primeiro horário ativo de cada trecho (menor hora_partida)
-        primeiro_horario_por_trecho: Dict[int, Tuple[str, str, int, Optional[str]]] = {}
-        for row_h in cur.execute("""
-            SELECT trecho_id, hora_partida, hora_chegada_estimada, dias_semana_mask, frequencia_descricao
-            FROM horario_operacao
-            WHERE ativo = 1
-            ORDER BY trecho_id, hora_partida ASC
-        """):
-            t_id = row_h[0]
-            if t_id not in primeiro_horario_por_trecho:
-                primeiro_horario_por_trecho[t_id] = (
-                    row_h[1],
-                    row_h[2],
-                    row_h[3] if row_h[3] is not None else 127,
-                    row_h[4]
+            # 1. Carregar localidades (lendo colunas estendidas se existirem)
+            for row in cur.execute("""
+                SELECT id, nome, uf, e_polo_regional, tipo, codigo_ibge, codigo_iata, latitude, longitude, ativo
+                FROM localidade
+                WHERE ativo = 1
+            """):
+                loc = Localidade(
+                    id=row[0],
+                    nome=row[1],
+                    uf=row[2],
+                    polo_regional=bool(row[3]),
+                    tipo=row[4],
+                    codigo_ibge=row[5],
+                    codigo_iata=row[6],
+                    latitude=float(row[7]) if row[7] is not None else None,
+                    longitude=float(row[8]) if row[8] is not None else None,
+                    ativo=bool(row[9]) if row[9] is not None else True,
                 )
+                novas_localidades[loc.id] = loc
+                nova_adjacencia[loc.id] = []
 
-        # 4. Carregar trechos
-        query = """
-            SELECT t.id, t.origem_id, t.destino_id, o.nome_fantasia, m.codigo, m.nome,
-                   t.duracao_estimada_minutos, t.tarifa_base_reais, t.data_ultima_atualizacao,
-                   t.tempo_conexao_espera_minutos, t.terminal_origem_nome, t.terminal_destino_nome,
-                   t.regime_hidrico_observacao, m.categoria, o.telefone_contato
-            FROM trecho t
-            JOIN operador o ON t.operador_id = o.id
-            JOIN modal m ON t.modal_id = m.id
-            WHERE t.ativo = 1
-        """
-        for r in cur.execute(query):
-            t_id = r[0]
-            horario_info = primeiro_horario_por_trecho.get(t_id)
-            if horario_info:
-                tem_horario = True
-                h_partida = horario_info[0]
-                h_chegada = horario_info[1]
-                mask_dias = horario_info[2]
-                freq_desc = horario_info[3]
-            else:
-                tem_horario = False
-                h_partida = None
-                h_chegada = None
-                mask_dias = 127
-                freq_desc = None
+            # 2. Carregar acomodações agrupadas por trecho
+            acomodacoes_por_trecho: Dict[int, List[Dict[str, Any]]] = {}
+            for row_ac in cur.execute("SELECT trecho_id, tipo, regime, valor_total_reais, descricao FROM acomodacao_trecho ORDER BY id ASC"):
+                t_id = row_ac[0]
+                if t_id not in acomodacoes_por_trecho:
+                    acomodacoes_por_trecho[t_id] = []
+                acomodacoes_por_trecho[t_id].append({
+                    "tipo": row_ac[1],
+                    "regime": row_ac[2] or "fixo",
+                    "valor_total_reais": float(row_ac[3]),
+                    "descricao": row_ac[4] or ""
+                })
 
-            tr = Trecho(
-                id=t_id,
-                origem_id=r[1],
-                destino_id=r[2],
-                operador_nome=r[3],
-                modal_codigo=r[4],
-                modal_nome=r[5],
-                duracao_minutos=r[6],
-                tarifa_reais=float(r[7]),
-                data_ultima_atualizacao=r[8],
-                tempo_conexao_espera_minutos=r[9],
-                terminal_origem=r[10] or "",
-                terminal_destino=r[11] or "",
-                observacao_regime=r[12] or "",
-                hora_partida=h_partida,
-                hora_chegada=h_chegada,
-                dias_semana_mask=mask_dias,
-                modal_categoria=r[13] or "",
-                frequencia_descricao=freq_desc,
-                acomodacoes=acomodacoes_por_trecho.get(t_id, []),
-                telefone_contato=r[14],
-                tem_horario=tem_horario
-            )
-            self.adicionar_trecho(tr)
+            # 3. Carregar horários: primeiro horário ativo de cada trecho (menor hora_partida)
+            primeiro_horario_por_trecho: Dict[int, Tuple[str, str, int, Optional[str]]] = {}
+            for row_h in cur.execute("""
+                SELECT trecho_id, hora_partida, hora_chegada_estimada, dias_semana_mask, frequencia_descricao
+                FROM horario_operacao
+                WHERE ativo = 1
+                ORDER BY trecho_id, hora_partida ASC
+            """):
+                t_id = row_h[0]
+                if t_id not in primeiro_horario_por_trecho:
+                    primeiro_horario_por_trecho[t_id] = (
+                        row_h[1],
+                        row_h[2],
+                        row_h[3] if row_h[3] is not None else 127,
+                        row_h[4]
+                    )
 
-        con.close()
+            # 4. Carregar trechos ativos
+            query = """
+                SELECT t.id, t.origem_id, t.destino_id, o.nome_fantasia, m.codigo, m.nome,
+                       t.duracao_estimada_minutos, t.tarifa_base_reais, t.data_ultima_atualizacao,
+                       t.tempo_conexao_espera_minutos, t.terminal_origem_nome, t.terminal_destino_nome,
+                       t.regime_hidrico_observacao, m.categoria, o.telefone_contato
+                FROM trecho t
+                JOIN operador o ON t.operador_id = o.id
+                JOIN modal m ON t.modal_id = m.id
+                WHERE t.ativo = 1
+            """
+            for r in cur.execute(query):
+                t_id = r[0]
+                horario_info = primeiro_horario_por_trecho.get(t_id)
+                if horario_info:
+                    tem_horario = True
+                    h_partida = horario_info[0]
+                    h_chegada = horario_info[1]
+                    mask_dias = horario_info[2]
+                    freq_desc = horario_info[3]
+                else:
+                    tem_horario = False
+                    h_partida = None
+                    h_chegada = None
+                    mask_dias = 127
+                    freq_desc = None
+
+                tr = Trecho(
+                    id=t_id,
+                    origem_id=r[1],
+                    destino_id=r[2],
+                    operador_nome=r[3] or "",
+                    modal_codigo=r[4],
+                    modal_nome=r[5],
+                    duracao_minutos=r[6],
+                    tarifa_reais=float(r[7]),
+                    data_ultima_atualizacao=r[8],
+                    tempo_conexao_espera_minutos=r[9],
+                    terminal_origem=r[10] or "",
+                    terminal_destino=r[11] or "",
+                    observacao_regime=r[12] or "",
+                    hora_partida=h_partida,
+                    hora_chegada=h_chegada,
+                    dias_semana_mask=mask_dias,
+                    modal_categoria=r[13] or "",
+                    frequencia_descricao=freq_desc,
+                    acomodacoes=acomodacoes_por_trecho.get(t_id, []),
+                    telefone_contato=r[14],
+                    tem_horario=tem_horario
+                )
+                if tr.origem_id not in nova_adjacencia:
+                    nova_adjacencia[tr.origem_id] = []
+                nova_adjacencia[tr.origem_id].append(tr)
+                novos_trechos_por_id[tr.id] = tr
+        finally:
+            con.close()
+
+        with self._lock:
+            self._db_path = db_path
+            self.localidades = novas_localidades
+            self.adjacencia = nova_adjacencia
+            self.trechos_por_id = novos_trechos_por_id
+
+    def recarregar(self, db_path: Optional[str] = None) -> int:
+        """Recarrega o grafo atomicamente a partir do banco e retorna o total de trechos ativos."""
+        alvo = db_path or self._db_path
+        if not alvo:
+            raise ValueError("Caminho do banco não informado para recarga do motor.")
+        self.carregar_do_banco(alvo)
+        with self._lock:
+            return len(self.trechos_por_id)
 
     def _dfs_caminhos(self, atual: int, destino: int, visitados: set, max_trechos: int = 3, modais_permitidos: Optional[set] = None, bit_dia: Optional[int] = None) -> List[List[Trecho]]:
         if atual == destino:
@@ -475,6 +523,27 @@ class MotorRoteamentoMultimodal:
         return caminhos
 
     def calcular_rotas(
+        self,
+        origem_id: int,
+        destino_id: int,
+        criterio: str = "menor_tempo",
+        modais_filtro: Optional[List[str]] = None,
+        data_viagem: Optional[str] = None,
+        data_referencia: Optional[date] = None,
+        max_opcoes: int = 5
+    ) -> List[OpcaoRota]:
+        with self._lock:
+            return self._calcular_rotas_unlocked(
+                origem_id=origem_id,
+                destino_id=destino_id,
+                criterio=criterio,
+                modais_filtro=modais_filtro,
+                data_viagem=data_viagem,
+                data_referencia=data_referencia,
+                max_opcoes=max_opcoes,
+            )
+
+    def _calcular_rotas_unlocked(
         self,
         origem_id: int,
         destino_id: int,
@@ -575,11 +644,14 @@ class MotorRoteamentoMultimodal:
         if not ids or len(ids) > 3:
             raise RotaNaoEncontradaException("A rota deve conter entre 1 e 3 trechos.")
 
-        seq_trechos: List[Trecho] = []
-        for t_id in ids:
-            if t_id not in self.trechos_por_id:
-                raise RotaNaoEncontradaException(f"Trecho com ID {t_id} não encontrado ou inativo.")
-            seq_trechos.append(self.trechos_por_id[t_id])
+        with self._lock:
+            seq_trechos: List[Trecho] = []
+            for t_id in ids:
+                if t_id not in self.trechos_por_id:
+                    raise RotaNaoEncontradaException(f"Trecho com ID {t_id} não encontrado ou inativo.")
+                seq_trechos.append(self.trechos_por_id[t_id])
+
+            localidades_snap = self.localidades
 
         # Encadeamento
         for i in range(len(seq_trechos) - 1):
@@ -612,7 +684,7 @@ class MotorRoteamentoMultimodal:
         # Monta OpcaoRota
         opcao = montar_opcao_rota(
             seq_trechos=seq_trechos,
-            localidades=self.localidades,
+            localidades=localidades_snap,
             data_viagem=data_viagem,
             data_referencia=data_referencia
         )

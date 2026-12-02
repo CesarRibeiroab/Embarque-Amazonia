@@ -351,6 +351,54 @@ class TesteMotorRoteamentoCompleto(unittest.TestCase):
         self.assertIsNone(r.detalhes_trechos[0]["hora_partida"])
         self.assertIsNone(r.detalhes_trechos[0]["hora_chegada_estimada"])
 
+    def test_22_recarga_atomica_concorrente_sem_grafo_vazio(self):
+        import threading
+        import time
+
+        db_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "database", "embarque.db"))
+        if not os.path.exists(db_path):
+            self.skipTest("database/embarque.db não encontrado para teste de concorrência.")
+
+        motor = MotorRoteamentoMultimodal()
+        motor.carregar_do_banco(db_path)
+
+        erros = []
+        parar = threading.Event()
+
+        def leitor():
+            try:
+                while not parar.is_set():
+                    rotas = motor.calcular_rotas(1, 2, data_viagem="2026-11-20")
+                    if len(rotas) != 3:
+                        erros.append(f"Esperadas 3 rotas Belém->Manaus, veio {len(rotas)}")
+                        break
+            except Exception as exc:
+                erros.append(str(exc))
+
+        def escritor():
+            try:
+                for _ in range(15):
+                    total = motor.recarregar()
+                    if total <= 0:
+                        erros.append("Total de trechos após recarga <= 0")
+                        break
+                    time.sleep(0.002)
+            except Exception as exc:
+                erros.append(str(exc))
+            finally:
+                parar.set()
+
+        threads_leitoras = [threading.Thread(target=leitor) for _ in range(4)]
+        t_esc = threading.Thread(target=escritor)
+        for tl in threads_leitoras:
+            tl.start()
+        t_esc.start()
+        t_esc.join()
+        for tl in threads_leitoras:
+            tl.join()
+
+        self.assertEqual(erros, [], f"Falhas durante recarga concorrente: {erros}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
