@@ -398,6 +398,82 @@ class TesteFastAPIEndpoints(unittest.TestCase):
         self.assertEqual(rede["valor_total_reais"], 210.0)
         self.assertEqual(camarote["valor_total_reais"], 900.0)
 
+    def test_23_autenticacao_login_jwt_e_erros_401(self):
+        from auth import gerar_token_jwt, verificar_token_jwt, exigir_admin
+        from fastapi import HTTPException
+        from fastapi.security import HTTPAuthorizationCredentials
+
+        # Login válido
+        resp_ok = self.client.post("/api/v1/auth/login", json={"email": "admin@embarque.local", "senha": "admin123"})
+        self.assertEqual(resp_ok.status_code, 200)
+        body_ok = resp_ok.json()
+        self.assertEqual(body_ok["token_type"], "bearer")
+        self.assertEqual(body_ok["expires_in"], 28800)
+        self.assertIsNotNone(verificar_token_jwt(body_ok["access_token"]))
+
+        # Senha errada e e-mail errado devem retornar 401 com a mesma mensagem
+        resp_senha = self.client.post("/api/v1/auth/login", json={"email": "admin@embarque.local", "senha": "errada"})
+        resp_email = self.client.post("/api/v1/auth/login", json={"email": "outro@embarque.local", "senha": "admin123"})
+        self.assertEqual(resp_senha.status_code, 401)
+        self.assertEqual(resp_email.status_code, 401)
+        self.assertEqual(resp_senha.json()["codigo"], "CREDENCIAIS_INVALIDAS")
+        self.assertEqual(resp_senha.json()["mensagem"], resp_email.json()["mensagem"])
+
+        # Token expirado ou assinatura inválida
+        token_expirado = gerar_token_jwt("admin@embarque.local", ttl_segundos=-10, agora=1000)
+        self.assertIsNone(verificar_token_jwt(token_expirado, agora=2000))
+        token_adulterado = body_ok["access_token"][:-4] + "xxxx"
+        self.assertIsNone(verificar_token_jwt(token_adulterado))
+
+        with self.assertRaises(HTTPException) as ctx:
+            exigir_admin(None, HTTPAuthorizationCredentials(scheme="Bearer", credentials=token_expirado))
+        self.assertEqual(ctx.exception.status_code, 401)
+        self.assertEqual(ctx.exception.detail["codigo"], "NAO_AUTENTICADO")
+
+    def test_24_modais_e_localidades_estendidas_e_coordenadas_em_banco_temp(self):
+        import sqlite3
+        from _banco_temp import criar_banco_temporario
+
+        resp_modais = self.client.get("/api/v1/modais")
+        self.assertEqual(resp_modais.status_code, 200)
+        modais = resp_modais.json()
+        self.assertEqual(len(modais), 10)
+        for m in modais:
+            self.assertIn(m["categoria"], ("fluvial", "rodoviario", "aereo"))
+
+        resp_locs = self.client.get("/api/v1/localidades")
+        self.assertEqual(resp_locs.status_code, 200)
+        for loc in resp_locs.json():
+            for campo in ("tipo", "codigo_ibge", "codigo_iata", "latitude", "longitude", "ativo"):
+                self.assertIn(campo, loc)
+
+        # Banco temporário com coordenadas preenchidas confirma envio em /rotas/{id}
+        temp_db = criar_banco_temporario()
+        orig_db = main.DB_PATH
+        try:
+            con = sqlite3.connect(temp_db)
+            with con:
+                con.execute("UPDATE localidade SET latitude = -1.4558, longitude = -48.5039 WHERE id = 1")
+                con.execute("UPDATE localidade SET latitude = -2.4431, longitude = -54.7083 WHERE id = 3")
+            con.close()
+
+            main.DB_PATH = temp_db
+            main.motor.carregar_do_banco(temp_db)
+
+            resp_det = self.client.get("/api/v1/rotas/rota-t3-t4?data=2026-11-20")
+            self.assertEqual(resp_det.status_code, 200)
+            t3 = resp_det.json()["trechos"][0]
+            self.assertEqual(t3["origem_localidade_id"], 1)
+            self.assertEqual(t3["destino_localidade_id"], 3)
+            self.assertAlmostEqual(t3["origem_latitude"], -1.4558, places=4)
+            self.assertAlmostEqual(t3["destino_longitude"], -54.7083, places=4)
+        finally:
+            main.DB_PATH = orig_db
+            if os.path.exists(orig_db):
+                main.motor.carregar_do_banco(orig_db)
+            if os.path.exists(temp_db):
+                os.remove(temp_db)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

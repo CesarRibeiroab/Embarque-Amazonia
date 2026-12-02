@@ -14,7 +14,7 @@ import re
 import sys
 import unicodedata
 from typing import List, Optional, Dict, Any
-from fastapi import FastAPI, Request, status, Query
+from fastapi import FastAPI, Request, status, Query, Depends, HTTPException
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 # Adiciona o diretório api ao path
 sys.path.insert(0, os.path.dirname(__file__))
 
+from auth import autenticar_credenciais, exigir_admin, TOKEN_TTL_SEGUNDOS
 from engine.route_engine import MotorRoteamentoMultimodal, RotaNaoEncontradaException, OpcaoRota
 
 
@@ -88,6 +89,19 @@ class LocalidadeResponse(BaseModel):
     nome: str
     uf: str
     e_polo_regional: bool
+    tipo: Optional[str] = None
+    codigo_ibge: Optional[str] = None
+    codigo_iata: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    ativo: bool = True
+
+
+class ModalResponse(BaseModel):
+    id: int
+    codigo: str
+    nome: str
+    categoria: str
 
 
 class TrechoResponse(BaseModel):
@@ -113,6 +127,12 @@ class TrechoResponse(BaseModel):
     regime_hidrico_observacao: Optional[str] = None
     telefone_contato: Optional[str] = None
     intervalo_conexao_minutos: Optional[int] = None
+    origem_localidade_id: Optional[int] = None
+    destino_localidade_id: Optional[int] = None
+    origem_latitude: Optional[float] = None
+    origem_longitude: Optional[float] = None
+    destino_latitude: Optional[float] = None
+    destino_longitude: Optional[float] = None
 
 
 class OpcaoRotaResponse(BaseModel):
@@ -150,6 +170,17 @@ class ErroPadraoResponse(BaseModel):
     mensagem: str
 
 
+class LoginRequisicao(BaseModel):
+    email: str = Field(..., min_length=1)
+    senha: str = Field(..., min_length=1)
+
+
+class LoginResposta(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int = TOKEN_TTL_SEGUNDOS
+
+
 def serializar_opcao_rota(opcao: OpcaoRota, motor_inst: MotorRoteamentoMultimodal) -> OpcaoRotaResponse:
     """Função única de serialização de OpcaoRota para OpcaoRotaResponse."""
     trechos_resp: List[TrechoResponse] = []
@@ -157,8 +188,10 @@ def serializar_opcao_rota(opcao: OpcaoRota, motor_inst: MotorRoteamentoMultimoda
 
     for i, det in enumerate(detalhes):
         t = det.get("trecho") or opcao.trechos[i]
-        orig_nome = motor_inst.localidades[t.origem_id].nome if t.origem_id in motor_inst.localidades else str(t.origem_id)
-        dest_nome = motor_inst.localidades[t.destino_id].nome if t.destino_id in motor_inst.localidades else str(t.destino_id)
+        orig_loc = motor_inst.localidades.get(t.origem_id)
+        dest_loc = motor_inst.localidades.get(t.destino_id)
+        orig_nome = orig_loc.nome if orig_loc else str(t.origem_id)
+        dest_nome = dest_loc.nome if dest_loc else str(t.destino_id)
 
         trechos_resp.append(TrechoResponse(
             id=t.id,
@@ -182,7 +215,13 @@ def serializar_opcao_rota(opcao: OpcaoRota, motor_inst: MotorRoteamentoMultimoda
             acomodacoes=t.acomodacoes or [],
             regime_hidrico_observacao=t.regime_hidrico_observacao,
             telefone_contato=t.telefone_contato,
-            intervalo_conexao_minutos=det.get("intervalo_conexao_minutos")
+            intervalo_conexao_minutos=det.get("intervalo_conexao_minutos"),
+            origem_localidade_id=t.origem_id,
+            destino_localidade_id=t.destino_id,
+            origem_latitude=orig_loc.latitude if orig_loc else None,
+            origem_longitude=orig_loc.longitude if orig_loc else None,
+            destino_latitude=dest_loc.latitude if dest_loc else None,
+            destino_longitude=dest_loc.longitude if dest_loc else None,
         ))
 
     modais_list = list(dict.fromkeys(t.modal_nome for t in opcao.trechos))
@@ -231,6 +270,73 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """Padroniza HTTPException em ErroPadrao nas rotas /api/v1/*."""
+    if not request.url.path.startswith("/api/v1/"):
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    if isinstance(exc.detail, dict) and "codigo" in exc.detail and "mensagem" in exc.detail:
+        return JSONResponse(status_code=exc.status_code, content=exc.detail)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"codigo": "ERRO_HTTP", "mensagem": str(exc.detail)},
+    )
+
+
+@app.post(
+    "/api/v1/auth/login",
+    response_model=LoginResposta,
+    responses={401: {"model": ErroPadraoResponse}, 422: {"model": ErroPadraoResponse}},
+    tags=["Administrador - Autenticação"],
+)
+def login_admin(cred: LoginRequisicao):
+    token = autenticar_credenciais(cred.email, cred.senha)
+    if not token:
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={
+                "codigo": "CREDENCIAIS_INVALIDAS",
+                "mensagem": "E-mail ou senha incorretos.",
+            },
+        )
+    return LoginResposta(access_token=token, token_type="bearer", expires_in=TOKEN_TTL_SEGUNDOS)
+
+
+def _serializar_localidade(loc) -> LocalidadeResponse:
+    return LocalidadeResponse(
+        id=loc.id,
+        nome=loc.nome,
+        uf=loc.uf,
+        e_polo_regional=loc.polo_regional,
+        tipo=loc.tipo,
+        codigo_ibge=loc.codigo_ibge,
+        codigo_iata=loc.codigo_iata,
+        latitude=loc.latitude,
+        longitude=loc.longitude,
+        ativo=loc.ativo,
+    )
+
+
+@app.get("/api/v1/modais", response_model=List[ModalResponse], responses={503: {"model": ErroPadraoResponse}}, tags=["Passageiro - Modais"])
+def listar_modais():
+    db_path = obter_db_path()
+    if not os.path.exists(db_path):
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "codigo": "BANCO_INDISPONIVEL",
+                "mensagem": "Base de dados relacional indisponível ou não inicializada. Execute python database/init_db.py."
+            }
+        )
+    import sqlite3
+    con = sqlite3.connect(db_path)
+    try:
+        rows = con.execute("SELECT id, codigo, nome, categoria FROM modal ORDER BY id ASC").fetchall()
+    finally:
+        con.close()
+    return [ModalResponse(id=r[0], codigo=r[1], nome=r[2], categoria=r[3]) for r in rows]
+
+
 @app.get("/api/v1/localidades", response_model=List[LocalidadeResponse], responses={503: {"model": ErroPadraoResponse}}, tags=["Passageiro - Localidades"])
 def listar_localidades(busca: Optional[str] = Query(None, description="Termo para autocompletar nome da localidade")):
     db_path = obter_db_path()
@@ -251,9 +357,9 @@ def listar_localidades(busca: Optional[str] = Query(None, description="Termo par
     for loc in motor.localidades.values():
         if termo_busca:
             if termo_busca in normalizar_texto(loc.nome):
-                res.append(LocalidadeResponse(id=loc.id, nome=loc.nome, uf=loc.uf, e_polo_regional=loc.polo_regional))
+                res.append(_serializar_localidade(loc))
         else:
-            res.append(LocalidadeResponse(id=loc.id, nome=loc.nome, uf=loc.uf, e_polo_regional=loc.polo_regional))
+            res.append(_serializar_localidade(loc))
     return res
 
 
