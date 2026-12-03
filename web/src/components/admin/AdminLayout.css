@@ -1,0 +1,313 @@
+
+/* Layout administrativo — desktop e mobile */
+
+#root:has(.admin-layout) {
+  max-width: 1440px;
+  width: 100%;
+}
+
+.admin-layout {
+  width: 100%;
+  max-width: 1200px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 32px;
+  color: var(--cor-texto);
+  background: var(--cor-fundo);
+}
+
+/* Cabeçalho */
+
+.admin-layout .admin-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 2px solid var(--cor-primaria);
+}
+
+.admin-layout .admin-identificacao {
+  color: var(--cor-texto-sec);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.admin-layout .admin-header h1 {
+  color: var(--cor-primaria);
+  font-size: 1.8rem;
+  margin: 8px 0;
+}
+
+.admin-layout .admin-header p {
+  color: var(--cor-texto-sec);
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+/* Formulários */
+
+.admin-layout .admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.admin-layout .admin-card {
+  background: #FFFFFF;
+  border: 1px solid var(--cor-borda);
+  border-radius: 10px;
+  padding: 24px;
+  margin: 0;
+  min-width: 0;
+}
+
+.admin-layout .admin-card legend {
+  padding: 0 8px;
+  color: var(--cor-primaria);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.admin-layout .admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.admin-layout .admin-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.admin-layout .admin-campo input,
+.admin-layout .admin-campo select,
+.admin-layout .admin-campo textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 12px;
+  background: #FFFFFF;
+  border: 1px solid var(--cor-borda);
+  border-radius: 6px;
+  color: var(--cor-texto);
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+
+.admin-layout .admin-campo input::placeholder {
+  color: var(--cor-texto-sec);
+  font-weight: 400;
+}
+
+.admin-layout .admin-campo input:focus,
+.admin-layout .admin-campo select:focus,
+.admin-layout .admin-campo textarea:focus {
+  border-color: var(--cor-secundaria);
+  outline: 2px solid var(--cor-secundaria);
+  outline-offset: 2px;
+}
+
+.admin-layout .admin-texto-sec {
+  color: var(--cor-texto-sec);
+  font-size: 0.9rem;
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+/* Seleção de modais */
+
+.admin-layout .admin-lista-modais {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-layout .admin-modal-item {
+  border: 1px solid var(--cor-borda);
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--cor-fundo);
+  min-width: 0;
+}
+
+.admin-layout .admin-checkbox {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.admin-layout .admin-checkbox input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--cor-primaria);
+  cursor: pointer;
+}
+
+.admin-layout .admin-card > .admin-checkbox {
+  margin-top: 16px;
+}
+
+.admin-layout .admin-vinculo {
+  border-top: 1px solid var(--cor-borda);
+  padding-top: 16px;
+  margin-top: 12px;
+}
+
+.admin-layout .admin-modal-tag {
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-left: auto;
+  color: #FFFFFF;
+  text-transform: capitalize;
+}
+
+.admin-layout .admin-modal-tag.fluvial {
+  background: #1F6FB2;
+}
+
+.admin-layout .admin-modal-tag.rodoviario {
+  background: #A85D17;
+}
+
+.admin-layout .admin-modal-tag.aereo {
+  background: #6A4C93;
+}
+
+/* Botões */
+
+.admin-layout .admin-acoes {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 0;
+}
+
+.admin-layout .admin-btn-primario,
+.admin-layout .admin-btn-secundario {
+  min-height: 44px;
+  padding: 12px 22px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.admin-layout .admin-btn-primario {
+  background: var(--cor-primaria);
+  color: #FFFFFF;
+  border: 1px solid var(--cor-primaria);
+}
+
+.admin-layout .admin-btn-primario:hover {
+  background: #154A31;
+}
+
+.admin-layout .admin-btn-secundario {
+  background: #FFFFFF;
+  color: var(--cor-primaria);
+  border: 1px solid var(--cor-primaria);
+}
+
+.admin-layout .admin-btn-secundario:hover {
+  background: #E8F5E9;
+}
+
+.admin-layout button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Mensagens de erro */
+
+.admin-layout .admin-alerta-erro {
+  background: #FFF1F1;
+  border: 1px solid var(--cor-erro);
+  border-left: 4px solid var(--cor-erro);
+  color: var(--cor-erro);
+  padding: 14px 16px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+/* Responsividade — tablet */
+
+@media (max-width: 1024px) {
+  .admin-layout {
+    padding: 24px;
+  }
+
+  .admin-layout .admin-card {
+    padding: 20px;
+  }
+}
+
+/* Responsividade — celular */
+
+@media (max-width: 600px) {
+  .admin-layout {
+    padding: 16px;
+  }
+
+  .admin-layout .admin-header {
+    align-items: flex-start;
+  }
+
+  .admin-layout .admin-header h1 {
+    font-size: 1.4rem;
+  }
+
+  .admin-layout .admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .admin-layout .admin-card {
+    padding: 16px;
+  }
+
+  .admin-layout .admin-form {
+    gap: 16px;
+  }
+
+  .admin-layout .admin-acoes {
+    flex-direction: column;
+  }
+
+  .admin-layout .admin-acoes button {
+    width: 100%;
+  }
+
+  .admin-layout .admin-modal-item {
+    padding: 12px;
+  }
+
+  .admin-layout .admin-modal-tag {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-layout button {
+    transition: none;
+  }
+}
