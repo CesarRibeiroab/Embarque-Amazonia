@@ -70,13 +70,17 @@ export default function Navegacao() {
   const [hash, setHash] = useState(() => window.location.hash || '#/');
   const [rotaAtual, setRotaAtual] = useState(null);
   const [dataViagemAtual, setDataViagemAtual] = useState('');
+  const [rotaAtualLocal, setRotaAtualLocal] = useState(false);
   const [trechoAtual, setTrechoAtual] = useState(null);
+  const [origemTrecho, setOrigemTrecho] = useState(null);
   const [selecionadasParaComparar, setSelecionadasParaComparar] = useState([]);
   const [filtrosAplicados, setFiltrosAplicados] = useState(null);
 
   useEffect(() => {
     function onHashChange() {
-      setHash(window.location.hash || '#/');
+      const proximoHash = window.location.hash || '#/';
+      setHash(proximoHash);
+      setOrigemTrecho((abertura) => abertura?.destino === proximoHash ? abertura : null);
     }
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -87,6 +91,7 @@ export default function Navegacao() {
   };
 
   const rotaResolvida = resolverRotaHash(hash);
+  const { parametros } = rotaResolvida;
 
   // Guarda de administração e saída
   useEffect(() => {
@@ -102,24 +107,43 @@ export default function Navegacao() {
   }, [hash, rotaResolvida.nome, rotaResolvida.requerAdmin]);
 
   const handleAbrirRota = (rota, dataViagem) => {
+    const data = dataViagem || rota.data_viagem || '';
     setRotaAtual(rota);
-    if (dataViagem) setDataViagemAtual(dataViagem);
-    const dataParam = dataViagem ? `?data=${encodeURIComponent(dataViagem)}` : '';
-    navegar(`#/rota/${rota.id}${dataParam}`);
+    setDataViagemAtual(data);
+    setRotaAtualLocal(false);
+    const dataParam = data ? `?data=${encodeURIComponent(data)}` : '';
+    navegar(`#/rota/${encodeURIComponent(rota.id)}${dataParam}`);
+  };
+
+  const handleAbrirMapa = (rota, data) => {
+    const modoSalvo = parametros.salva === '1';
+    setRotaAtual(rota);
+    setDataViagemAtual(data || '');
+    setRotaAtualLocal(modoSalvo);
+    const query = new URLSearchParams({ rota: rota.id });
+    if (data) query.set('data', data);
+    if (modoSalvo) query.set('salva', '1');
+    navegar(`#/mapa?${query}`);
   };
 
   const handleAbrirTrecho = (trecho, rota) => {
     setTrechoAtual(trecho);
-    if (rota) setRotaAtual(rota);
-    navegar(`#/trecho/${trecho.id}`);
+    setRotaAtual(rota);
+    setDataViagemAtual(rota.data_viagem || parametros.data || '');
+    setRotaAtualLocal(Boolean(rota._origemExemplo) || parametros.salva === '1');
+    const destino = `#/trecho/${encodeURIComponent(trecho.id)}`;
+    setOrigemTrecho({ hash, destino });
+    navegar(destino);
   };
 
   const handleVoltarParaBusca = () => navegar('#/');
 
   const handleVoltarParaRota = () => {
-    if (rotaAtual) {
+    if (origemTrecho?.destino === hash) {
+      navegar(origemTrecho.hash);
+    } else if (rotaAtual) {
       const dataParam = dataViagemAtual ? `?data=${encodeURIComponent(dataViagemAtual)}` : '';
-      navegar(`#/rota/${rotaAtual.id}${dataParam}`);
+      navegar(`#/rota/${encodeURIComponent(rotaAtual.id)}${dataParam}`);
     } else {
       navegar('#/');
     }
@@ -145,8 +169,6 @@ export default function Navegacao() {
         dataViagem="2026-11-20"
         onVoltar={handleVoltarParaBusca}
         onAbrirTrecho={handleAbrirTrecho}
-        navegar={navegar}
-        parametros={rotaResolvida.parametros}
       />
     );
   }
@@ -167,15 +189,17 @@ export default function Navegacao() {
   }
 
   if (rotaResolvida.nome === 'detalhe_rota') {
-    const dataUrl = rotaResolvida.parametros.data || dataViagemAtual;
+    const snapshot = parametros.salva !== '1' && !rotaAtualLocal && rotaAtual && rotaAtual.id === parametros.id &&
+      (rotaAtual.data_viagem || dataViagemAtual || '') === (parametros.data || '') ? rotaAtual : null;
     return (
       <TelaDetalheRota
-        rota={rotaAtual}
-        dataViagem={dataUrl}
+        key={hash}
+        rota={snapshot}
+        dataViagem={parametros.data}
         onVoltar={handleVoltarParaBusca}
         onAbrirTrecho={handleAbrirTrecho}
-        navegar={navegar}
-        parametros={rotaResolvida.parametros}
+        onAbrirMapa={handleAbrirMapa}
+        parametros={parametros}
       />
     );
   }
@@ -238,36 +262,24 @@ export default function Navegacao() {
   }
 
   if (rotaResolvida.nome === 'mapa') {
-    if (TelaMapaRotaLazy) {
-      return (
-        <Suspense fallback={<div className="detalhe-estado-box">Carregando mapa...</div>}>
-          <TelaMapaRotaLazy
-            rota={rotaAtual}
-            dataViagem={rotaResolvida.parametros.data || dataViagemAtual}
-            onVoltar={handleVoltarParaRota}
-            navegar={navegar}
-            parametros={rotaResolvida.parametros}
-          />
-        </Suspense>
-      );
-    }
-    return <TelaNaoIntegrada telaCodigo="Tela P08 (Mapa da Rota)" arquivoEsperado="web/src/components/TelaMapaRota.jsx" onVoltar={handleVoltarParaRota} />;
+    return (
+      <Suspense fallback={<p className="detalhe-estado-box" role="status">Carregando mapa…</p>}>
+        <TelaMapaRotaLazy
+          key={hash}
+          rota={rotaAtualLocal ? null : rotaAtual}
+          dataViagem={dataViagemAtual}
+          parametros={parametros}
+        />
+      </Suspense>
+    );
   }
 
   if (rotaResolvida.nome === 'salvas') {
-    if (TelaRotasSalvasLazy) {
-      return (
-        <Suspense fallback={<div className="detalhe-estado-box">Carregando rotas salvas...</div>}>
-          <TelaRotasSalvasLazy
-            onVoltar={handleVoltarParaBusca}
-            onAbrirRota={handleAbrirRota}
-            navegar={navegar}
-            parametros={rotaResolvida.parametros}
-          />
-        </Suspense>
-      );
-    }
-    return <TelaNaoIntegrada telaCodigo="Tela P09 (Rotas Salvas Offline)" arquivoEsperado="web/src/components/TelaRotasSalvas.jsx" onVoltar={handleVoltarParaBusca} />;
+    return (
+      <Suspense fallback={<p className="detalhe-estado-box" role="status">Carregando rotas salvas…</p>}>
+        <TelaRotasSalvasLazy />
+      </Suspense>
+    );
   }
 
   if (rotaResolvida.nome === 'admin_login') {

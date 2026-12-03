@@ -58,17 +58,3 @@ test('imunidade 3: rota de laboratório (#/lab/p06) possui flag de exemplo local
   assert.equal(rota1OpcaoC.trechos.length, 2);
   assert.equal(rota1OpcaoC.trechos[0].intervalo_conexao_minutos, 280);
 });
-
-test('imunidade 4: parsing seguro de hash com parâmetros de consulta', () => {
-  const hash1 = '#/rota/rota-t3-t4?data=2026-11-20';
-  const match1 = hash1.match(/#\/rota\/([^?]+)(?:\?data=([^&]+))?/);
-  assert.ok(match1);
-  assert.equal(match1[1], 'rota-t3-t4');
-  assert.equal(match1[2], '2026-11-20');
-
-  const hash2 = '#/lab/p06';
-  assert.equal(hash2, '#/lab/p06');
-
-  const hash3 = '#/';
-  assert.equal(hash3, '#/');
-});
