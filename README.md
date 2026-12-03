@@ -42,7 +42,8 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
 │   ├── inventario_telas.md       # Inventário das 16 telas (prototipadas no Figma) e estado atual
 │   ├── telas_x_api.md            # Mapeamento de lacunas telas × API para a Semana 2
 │   ├── verificacao_12-11.md      # Registro de execução verificada em clone limpo (12/11)
-│   └── verificacao_19-11.md      # Registro de verificação ponta a ponta e auditoria da entrega (19/11)
+│   ├── verificacao_19-11.md      # Registro de verificação ponta a ponta e auditoria da entrega (19/11)
+│   └── verificacao_03-12.md      # Registro de verificação dos entregáveis da devolutiva de 03/12
 └── web/                          # React + Vite: busca, itinerários, mapa e rotas salvas
     ├── src/
     │   ├── components/
@@ -57,7 +58,7 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
     │   │   ├── TelaDetalheTrecho.jsx # P07: acomodações, avisos sazonais e contato
     │   │   ├── TelaMapaRota.jsx    # P08: mapa de localidades do itinerário
     │   │   ├── TelaRotasSalvas.jsx # P09: consulta de itinerários no IndexedDB
-    │   │   └── admin/             # A01 (login) e A06 (confirmação)
+    │   │   └── admin/              # A01 (login), A04 (operador), A05 (localidade), A06 (confirmação) e AdminLayout.css
     │   ├── fixtures/
     │   │   └── rota1_opcao_c.js    # Dados fixos do laboratório P06
     │   ├── hooks/
@@ -163,7 +164,7 @@ python database/mostrar_dados.py
 ```
 
 ### 4. Executar a Suíte de Testes Automatizados
-As execuções passaram com **84 testes automatizados**: **52 em Python** e **32 em Node.js**. A verificação em Chromium não faz parte dessa contagem.
+As execuções passaram com **85 testes automatizados**: **52 em Python** e **33 em Node.js**. A verificação em navegador não faz parte dessa contagem.
 
 Na raiz, com o ambiente Python ativo e o banco ilustrativo inicializado:
 
@@ -216,7 +217,7 @@ Rotas disponíveis via hash navigation:
 * **Mapa (P08):** `http://localhost:5173/#/mapa?rota=rota-t3-t4&data=2026-11-20`
 * **Rotas salvas (P09):** `http://localhost:5173/#/salvas`
 * **Laboratório P06:** `http://localhost:5173/#/lab/p06` usa uma fixture, não seus itinerários salvos.
-* **Administração:** `#/admin/login` (A01) e `#/admin/confirmacao` (A06). Use `#/lab/a06` para a demonstração da confirmação.
+* **Administração:** `#/admin/login` (A01), `#/admin/operadores` (A04), `#/admin/localidades` (A05) e `#/admin/confirmacao` (A06). Use `#/lab/a06` para a demonstração da confirmação. As rotas `#/admin/trechos` (A02) e `#/admin/trechos/novo` (A03) exibem aviso provisório com atalhos para A04/A05 enquanto aguardam integração.
 
 #### Roteiro de demonstração
 
@@ -269,4 +270,4 @@ Consulte `.env.example` na raiz do repositório:
 * O campo `chegada_estimada_iso` omite o sufixo de fuso horário.
 * As linhas do mapa ligam referências geográficas de localidades, não terminais nem traçados reais. Se faltar coordenada em uma extremidade, o trecho continua no roteiro textual, mas não recebe linha no mapa.
 * Uma gravação por ID de rota: salvar a mesma sequência de trechos em outra data substitui a cópia anterior. O IndexedDB pertence ao navegador e à origem do front-end. A consulta com a API desligada exige que os arquivos do front-end continuem acessíveis. Não há sincronização nem cache de instalação do aplicativo.
-* Horários, preços, operadores e contatos do seed são ilustrativos. O sistema não vende passagens nem processa pagamentos; não oferece as telas administrativas A02–A05.
+* Horários, preços, operadores e contatos do seed são ilustrativos. O sistema não vende passagens nem processa pagamentos; as telas administrativas **A02 e A03** (painel e cadastro de trechos) ainda aguardam integração (já estão disponíveis A01, A04, A05 e A06).

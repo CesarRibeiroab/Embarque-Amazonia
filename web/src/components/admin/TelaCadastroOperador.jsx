@@ -29,7 +29,7 @@ const FORMULARIO_INICIAL = {
   cidade_base_id: ''
 };
 
-export default function TelaCadastroOperador({ navegar }) {
+export default function TelaCadastroOperador({ navegar = (destino) => { window.location.hash = destino; } }) {
   const [form, setForm] = useState(FORMULARIO_INICIAL);
   const [modais, setModais] = useState([]);
   const [localidades, setLocalidades] = useState([]);

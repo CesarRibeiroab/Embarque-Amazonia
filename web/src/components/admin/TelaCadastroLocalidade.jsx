@@ -29,7 +29,7 @@ const FORMULARIO_INICIAL = {
   e_polo_regional: false
 };
 
-export default function TelaCadastroLocalidade({ navegar }) {
+export default function TelaCadastroLocalidade({ navegar = (destino) => { window.location.hash = destino; } }) {
   const [form, setForm] = useState(FORMULARIO_INICIAL);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');

@@ -37,7 +37,7 @@ const TelaCadastroOperadorLazy = carregarComponenteOpcional('./components/admin/
 const TelaCadastroLocalidadeLazy = carregarComponenteOpcional('./components/admin/TelaCadastroLocalidade.jsx');
 const TelaConfirmacaoLazy = carregarComponenteOpcional('./components/admin/TelaConfirmacao.jsx');
 
-function TelaNaoIntegrada({ telaCodigo, arquivoEsperado, descricao, onVoltar }) {
+function TelaNaoIntegrada({ telaCodigo, arquivoEsperado, descricao, onVoltar, acoesExtras }) {
   return (
     <main className="detalhe-rota-container" style={{ padding: 20 }} aria-label={telaCodigo}>
       <header className="detalhe-nav-header">
@@ -61,6 +61,7 @@ function TelaNaoIntegrada({ telaCodigo, arquivoEsperado, descricao, onVoltar }) 
         <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--cor-texto-sec)', lineHeight: 1.45 }}>
           {descricao || 'Este módulo do protótipo visual está planejado no escopo da equipe e será exibido automaticamente assim que o arquivo for adicionado ao repositório.'}
         </p>
+        {acoesExtras}
       </div>
     </main>
   );
@@ -262,24 +263,30 @@ export default function Navegacao() {
   }
 
   if (rotaResolvida.nome === 'mapa') {
-    return (
-      <Suspense fallback={<p className="detalhe-estado-box" role="status">Carregando mapa…</p>}>
-        <TelaMapaRotaLazy
-          key={hash}
-          rota={rotaAtualLocal ? null : rotaAtual}
-          dataViagem={dataViagemAtual}
-          parametros={parametros}
-        />
-      </Suspense>
-    );
+    if (TelaMapaRotaLazy) {
+      return (
+        <Suspense fallback={<p className="detalhe-estado-box" role="status">Carregando mapa…</p>}>
+          <TelaMapaRotaLazy
+            key={hash}
+            rota={rotaAtualLocal ? null : rotaAtual}
+            dataViagem={dataViagemAtual}
+            parametros={parametros}
+          />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela P08 (Mapa da Rota)" arquivoEsperado="web/src/components/TelaMapaRota.jsx" onVoltar={handleVoltarParaRota} />;
   }
 
   if (rotaResolvida.nome === 'salvas') {
-    return (
-      <Suspense fallback={<p className="detalhe-estado-box" role="status">Carregando rotas salvas…</p>}>
-        <TelaRotasSalvasLazy />
-      </Suspense>
-    );
+    if (TelaRotasSalvasLazy) {
+      return (
+        <Suspense fallback={<p className="detalhe-estado-box" role="status">Carregando rotas salvas…</p>}>
+          <TelaRotasSalvasLazy />
+        </Suspense>
+      );
+    }
+    return <TelaNaoIntegrada telaCodigo="Tela P09 (Rotas Salvas Offline)" arquivoEsperado="web/src/components/TelaRotasSalvas.jsx" onVoltar={handleVoltarParaBusca} />;
   }
 
   if (rotaResolvida.nome === 'admin_login') {
@@ -301,7 +308,22 @@ export default function Navegacao() {
         </Suspense>
       );
     }
-    return <TelaNaoIntegrada telaCodigo="Tela A02 (Painel Geral de Trechos)" arquivoEsperado="web/src/components/admin/TelaPainelTrechos.jsx" onVoltar={handleVoltarParaBusca} />;
+    return (
+      <TelaNaoIntegrada
+        telaCodigo="Tela A02 (Painel Geral de Trechos)"
+        arquivoEsperado="web/src/components/admin/TelaPainelTrechos.jsx"
+        descricao="Aguardando integração da parte do integrante responsável (Fernando). Enquanto isso, acesse diretamente os módulos administrativos já disponíveis abaixo:"
+        onVoltar={handleVoltarParaBusca}
+        acoesExtras={(
+          <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+            <a className="btn-voltar" href="#/admin/operadores">Cadastrar Operador (A04)</a>
+            <a className="btn-voltar" href="#/admin/localidades">Cadastrar Localidade (A05)</a>
+            <a className="btn-voltar" href="#/lab/a06">Exemplo Confirmação (A06)</a>
+            <a className="btn-voltar" href="#/admin/sair">Sair do painel</a>
+          </div>
+        )}
+      />
+    );
   }
 
   if (rotaResolvida.nome === 'admin_trecho_form') {
@@ -312,7 +334,20 @@ export default function Navegacao() {
         </Suspense>
       );
     }
-    return <TelaNaoIntegrada telaCodigo="Tela A03 (Cadastro/Edição de Trecho)" arquivoEsperado="web/src/components/admin/TelaCadastroTrecho.jsx" onVoltar={() => navegar('#/admin/trechos')} />;
+    return (
+      <TelaNaoIntegrada
+        telaCodigo="Tela A03 (Cadastro/Edição de Trecho)"
+        arquivoEsperado="web/src/components/admin/TelaCadastroTrecho.jsx"
+        descricao="Aguardando integração da parte do integrante responsável (Fernando). Os endpoints da API já estão disponíveis e o módulo será ativado automaticamente após o merge."
+        onVoltar={() => navegar('#/admin/trechos')}
+        acoesExtras={(
+          <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+            <a className="btn-voltar" href="#/admin/operadores">Cadastrar Operador (A04)</a>
+            <a className="btn-voltar" href="#/admin/localidades">Cadastrar Localidade (A05)</a>
+          </div>
+        )}
+      />
+    );
   }
 
   if (rotaResolvida.nome === 'admin_operadores') {
