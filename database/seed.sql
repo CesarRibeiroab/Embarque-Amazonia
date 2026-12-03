@@ -20,14 +20,14 @@ INSERT INTO modal (id, codigo, nome, categoria, velocidade_media_kmh, requer_reg
 (10, 'helicoptero', 'Helicóptero', 'aereo', 200.0, 1, 'Transporte aéreo especializado para áreas isoladas.');
 
 -- 2. LOCALIDADES ILUSTRATIVAS (Card 1 e Telas A05)
-INSERT INTO localidade (id, codigo_ibge, codigo_iata, nome, uf, tipo, e_polo_regional, ativo) VALUES
-(1, '1501402', 'BEL', 'Belém', 'PA', 'polo_regional', 1, 1),
-(2, '1302603', 'MAO', 'Manaus', 'AM', 'polo_regional', 1, 1),
-(3, '1506807', 'STM', 'Santarém', 'PA', 'polo_regional', 1, 1),
-(4, '1304203', 'TFF', 'Tefé', 'AM', 'municipio', 0, 1),
-(5, '1303403', 'PIN', 'Parintins', 'AM', 'municipio', 0, 1),
-(6, '1502103', NULL, 'Cametá', 'PA', 'municipio', 0, 1),
-(7, '1500404', NULL, 'Alenquer', 'PA', 'municipio', 0, 1);
+INSERT INTO localidade (id, codigo_ibge, codigo_iata, nome, uf, tipo, e_polo_regional, ativo, latitude, longitude) VALUES
+(1, '1501402', 'BEL', 'Belém', 'PA', 'polo_regional', 1, 1, -1.455833, -48.503889),
+(2, '1302603', 'MAO', 'Manaus', 'AM', 'polo_regional', 1, 1, -3.119028, -60.021731),
+(3, '1506807', 'STM', 'Santarém', 'PA', 'polo_regional', 1, 1, -2.443056, -54.708333),
+(4, '1304203', 'TFF', 'Tefé', 'AM', 'municipio', 0, 1, -3.353611, -64.711389),
+(5, '1303403', 'PIN', 'Parintins', 'AM', 'municipio', 0, 1, NULL, NULL),
+(6, '1502103', NULL, 'Cametá', 'PA', 'municipio', 0, 1, NULL, NULL),
+(7, '1500404', NULL, 'Alenquer', 'PA', 'municipio', 0, 1, NULL, NULL);
 
 -- 3. OPERADORES ILUSTRATIVOS (Card 1)
 INSERT INTO operador (id, razao_social, nome_fantasia, tipo_operador, telefone_contato, email_contato, cidade_base_id) VALUES

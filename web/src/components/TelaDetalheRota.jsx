@@ -10,19 +10,25 @@ import {
   estiloSelo,
 } from '../utils/format.js';
 import { formatarHorarioComDia, montarLinhaDoTempo } from '../utils/timeline.js';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
+import { carregarItinerario } from '../api/rotas.js';
+import { obterRotaSalva, salvarRotaOffline } from '../utils/offlineDb.js';
 
 export default function TelaDetalheRota({
   rota,
   dataViagem,
   onVoltar,
   onAbrirTrecho,
+  onAbrirMapa,
+  parametros,
 }) {
-  const [dadosRota, setDadosRota] = useState(rota || null);
-  const [carregando, setCarregando] = useState(!rota);
-  const [erro, setErro] = useState(null);
-  const tentouCompletarRef = useRef(false);
+  const id = parametros?.id;
+  const modoSalvo = parametros?.salva === '1';
+  const [leitura, setLeitura] = useState(null);
+  const [gravacao, setGravacao] = useState(null);
+  const pedidoRota = useRef(null);
+  const montado = useRef(false);
+  const dadosRota = leitura?.rota || rota;
+  const dataExibicao = modoSalvo ? dadosRota?.data_viagem : dadosRota?.data_viagem || dataViagem;
 
   // Formata chegada prevista ISO (YYYY-MM-DDTHH:MM -> DD/MM/AAAA às HH:MM)
   function formatarChegadaPrevista(isoStr, chegadaHora, offset) {
@@ -44,78 +50,43 @@ export default function TelaDetalheRota({
     return corCategoriaModal(trecho.modal_nome);
   }
 
-  // Efeito 1: Busca via API caso a rota venha vazia (deep link #/rota/<id>)
   useEffect(() => {
-    if (rota) {
-      setDadosRota(rota);
-      setCarregando(false);
-      return;
-    }
+    montado.current = true;
+    return () => { montado.current = false; };
+  }, []);
 
-    // Tenta extrair id e data do hash da URL (#/rota/<id>?data=...)
-    const hash = window.location.hash || '';
-    const match = hash.match(/#\/rota\/([^?]+)(?:\?data=([^&]+))?/);
-    if (!match) {
-      setErro('Nenhuma rota foi selecionada para exibição.');
-      setCarregando(false);
-      return;
-    }
+  useEffect(() => {
+    if (!id) return;
+    const completar = !modoSalvo && Boolean(rota);
+    if (completar && rota.trechos?.some((trecho) => trecho.hora_partida)) return;
 
-    const rotaId = match[1];
-    const dataParam = match[2] || dataViagem || '';
-    const url = `${API_BASE}/rotas/${rotaId}${dataParam ? `?data=${encodeURIComponent(dataParam)}` : ''}`;
-
-    setCarregando(true);
-    setErro(null);
-
-    fetch(url)
-      .then((res) => {
-        if (!res.ok) {
-          return res.json().then((body) => {
-            throw new Error(body.mensagem || `Erro ${res.status}: não foi possível carregar a rota.`);
-          });
+    let ativo = true;
+    const pedido = (pedidoRota.current ??= modoSalvo ? obterRotaSalva(id) : carregarItinerario(id, dataViagem));
+    pedido.then(
+      (dados) => {
+        if (!ativo) return;
+        if (!completar || (dados.id === id && dados.trechos?.length)) setLeitura({ rota: dados });
+      },
+      (falha) => {
+        if (ativo && !completar) {
+          setLeitura({ erro: modoSalvo ? 'Não foi possível ler esta rota neste navegador.' : falha.message });
         }
-        return res.json();
-      })
-      .then((data) => {
-        setDadosRota(data);
-        setCarregando(false);
-      })
-      .catch((err) => {
-        setErro(err.message || 'Falha na comunicação com o servidor da API.');
-        setCarregando(false);
-      });
-  }, [rota, dataViagem]);
+      },
+    );
+    return () => { ativo = false; };
+  }, [id, modoSalvo, rota, dataViagem]);
 
-  // Efeito 2: Se a rota já veio da prop mas sem horários detalhados (formato legado), tenta completar 1 vez
-  useEffect(() => {
-    if (!dadosRota || tentouCompletarRef.current || dadosRota._origemExemplo) {
-      return;
+  async function handleSalvar() {
+    setGravacao('gravando');
+    try {
+      const rotaParaSalvar = dadosRota.data_viagem || !dataExibicao
+        ? dadosRota : { ...dadosRota, data_viagem: dataExibicao };
+      await salvarRotaOffline(rotaParaSalvar);
+      if (montado.current) setGravacao('salva');
+    } catch {
+      if (montado.current) setGravacao('erro');
     }
-
-    const temHorariosDetalhados = dadosRota.trechos && dadosRota.trechos.some((t) => t.hora_partida);
-    if (!temHorariosDetalhados && dadosRota.id) {
-      tentouCompletarRef.current = true;
-      const dataParam = dadosRota.data_viagem || dataViagem || '';
-      const url = `${API_BASE}/rotas/${dadosRota.id}${dataParam ? `?data=${encodeURIComponent(dataParam)}` : ''}`;
-
-      fetch(url)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((dadosCompletos) => {
-          if (
-            dadosCompletos &&
-            Array.isArray(dadosCompletos.trechos) &&
-            dadosCompletos.trechos.length > 0 &&
-            dadosCompletos.id === dadosRota?.id
-          ) {
-            setDadosRota(dadosCompletos);
-          }
-        })
-        .catch(() => {
-          // Se falhar, mantém a rota que já possui sem quebrar a tela
-        });
-    }
-  }, [dadosRota, dataViagem]);
+  }
 
   const handleVoltar = () => {
     if (onVoltar) {
@@ -125,41 +96,28 @@ export default function TelaDetalheRota({
     }
   };
 
-  if (carregando) {
-    return (
-      <main className="detalhe-rota-container" aria-label="Detalhes da rota">
-        <header className="detalhe-nav-header">
-          <button type="button" className="btn-voltar" onClick={handleVoltar}>
-            ← Resultados
-          </button>
-        </header>
-        <div className="detalhe-estado-box">
-          <p className="detalhe-estado-texto">Carregando detalhes da rota...</p>
-        </div>
-      </main>
-    );
-  }
+  const retorno = modoSalvo
+    ? <a className="btn-voltar detalhe-acao" href="#/salvas">Rotas salvas</a>
+    : <button type="button" className={parametros ? 'btn-voltar detalhe-acao' : 'btn-voltar'} onClick={handleVoltar}>← Resultados</button>;
 
-  if (erro || !dadosRota) {
+  if (!dadosRota) {
+    const carregando = id && leitura === null;
+    const erro = leitura?.erro || (modoSalvo
+      ? 'Rota salva não encontrada. Volte às rotas salvas.'
+      : 'Nenhuma rota foi selecionada para exibição.');
     return (
       <main className="detalhe-rota-container" aria-label="Detalhes da rota">
-        <header className="detalhe-nav-header">
-          <button type="button" className="btn-voltar" onClick={handleVoltar}>
-            ← Voltar
-          </button>
-        </header>
+        <header className="detalhe-nav-header">{retorno}</header>
         <div className="detalhe-estado-box">
-          <p className="detalhe-estado-erro">{erro || 'Rota não localizada.'}</p>
-          <button type="button" className="btn-voltar" onClick={handleVoltar}>
-            Retornar à busca
-          </button>
+          {carregando
+            ? <p className="detalhe-estado-texto" role="status">Carregando detalhes da rota...</p>
+            : <p className="detalhe-estado-erro" role="alert">{erro}</p>}
         </div>
       </main>
     );
   }
 
   const itensLinhaDoTempo = montarLinhaDoTempo(dadosRota);
-  const dataExibicao = dadosRota.data_viagem || dataViagem;
   const textoChegada = formatarChegadaPrevista(
     dadosRota.chegada_estimada_iso,
     dadosRota.chegada_estimada,
@@ -170,14 +128,8 @@ export default function TelaDetalheRota({
     <main className="detalhe-rota-container" aria-label="Detalhes da rota">
       {/* Barra de Navegação */}
       <header className="detalhe-nav-header">
-        <button
-          type="button"
-          className="btn-voltar"
-          onClick={handleVoltar}
-          aria-label="Voltar para a lista de resultados"
-        >
-          ← Resultados
-        </button>
+        {retorno}
+        {modoSalvo && <span>Cópia salva neste navegador</span>}
         {dadosRota._origemExemplo && (
           <span className="badge-exemplo-local" title="Dados carregados de fixture local">
             Exemplo local, sem API
@@ -227,6 +179,28 @@ export default function TelaDetalheRota({
           </div>
         )}
       </section>
+
+      {parametros && (
+        <div className="detalhe-acoes detalhe-acoes-itinerario">
+          {!modoSalvo && (
+            <button type="button" className="btn-voltar detalhe-acao" onClick={handleSalvar} disabled={gravacao === 'gravando'}>
+              {gravacao === 'gravando' ? 'Salvando…' : 'Salvar para consulta offline'}
+            </button>
+          )}
+          <button type="button" className="btn-voltar detalhe-acao" onClick={() => onAbrirMapa(dadosRota, dataExibicao)}>
+            Ver no mapa
+          </button>
+        </div>
+      )}
+      {gravacao === 'salva' && (
+        <div className="detalhe-acoes">
+          <span role="status">Rota salva neste navegador.</span>
+          <a className="btn-voltar detalhe-acao" href="#/salvas">Rotas salvas</a>
+        </div>
+      )}
+      {gravacao === 'erro' && (
+        <p className="detalhe-estado-erro" role="alert">Não foi possível salvar a rota neste navegador. Tente novamente.</p>
+      )}
 
       {/* Linha do Tempo Vertical */}
       <section className="timeline-secao" aria-label="Linha do tempo intermodal">

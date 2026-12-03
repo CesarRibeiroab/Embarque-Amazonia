@@ -161,6 +161,10 @@ export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
         </button>
       </div>
 
+      <div className="detalhe-acoes">
+        <a className="btn-voltar detalhe-acao" href="#/salvas">Rotas salvas</a>
+      </div>
+
       <div className="aviso-ilustrativo" role="note">
         Dados de exemplo ilustrativos. Preços e horários são estimativas.
       </div>

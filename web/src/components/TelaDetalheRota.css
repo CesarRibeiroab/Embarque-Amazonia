@@ -38,6 +38,87 @@
   outline: 2px solid var(--cor-primaria);
 }
 
+.detalhe-acao {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.detalhe-acao:disabled {
+  color: var(--cor-texto-sec);
+  cursor: wait;
+}
+
+.detalhe-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 360px) {
+  .detalhe-acoes-itinerario {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.mapa-resumo,
+.mapa-aviso {
+  display: grid;
+  gap: 4px;
+}
+
+.mapa-figura {
+  margin: 0;
+}
+
+.mapa-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--cor-fundo);
+}
+
+.mapa-svg line[stroke="#D9822B"] {
+  filter: drop-shadow(0 1px #4B5563);
+}
+
+.mapa-legenda,
+.mapa-lista {
+  margin: 0;
+}
+
+.mapa-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  list-style: none;
+  padding: 0;
+}
+
+.mapa-legenda li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mapa-legenda span {
+  width: 16px;
+  height: 4px;
+}
+
+.mapa-lista {
+  padding-inline-start: 24px;
+}
+
+.mapa-lista li + li {
+  margin-top: 4px;
+}
+
+.mapa-aviso {
+  color: var(--cor-texto-sec);
+}
+
 .badge-exemplo-local {
   background-color: #4B5563;
   color: #FFFFFF;

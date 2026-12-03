@@ -23,9 +23,9 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
 │   ├── engine/
 │   │   └── route_engine.py       # Motor de cálculo em grafo multimodal (máx. 3 trechos e 5 opções)
 │   ├── tests/
-│   │   ├── test_route_engine.py  # 21 testes unitários do motor (cálculo, conexões, offsets, imunidade)
-│   │   └── test_api.py           # 21 testes de integração HTTP com TestClient e validação de contrato
-│   ├── main.py                   # Endpoints de consulta (/localidades, /rotas e /rotas/{id})
+│   │   ├── test_route_engine.py  # Testes do motor (rotas, conexões, datas e recarga)
+│   │   └── test_api.py           # Testes HTTP com TestClient e validação de contrato
+│   ├── main.py                   # API de consulta e cadastro
 │   └── requirements.txt          # Dependências com versões fixadas
 ├── database/                     # Modelagem de dados e scripts SQL
 │   ├── schema.sql                # Esquema físico normalizado (SQLite local; PostgreSQL previsto)
@@ -33,7 +33,7 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
 │   ├── init_db.py                # Apaga e recria embarque.db aplicando schema.sql e seed.sql
 │   └── mostrar_dados.py          # Utilitário somente leitura para inspecionar localidades, trechos e acomodações
 ├── docs/                         # Documentação formal e especificações do projeto
-│   ├── openapi.yaml              # Contrato OpenAPI 3.1 com exemplos canônicos (6 operações previstas)
+│   ├── openapi.yaml              # Contrato OpenAPI 3.1 com exemplos canônicos
 │   ├── artigo.md                 # Texto acadêmico (Seção 1, Referências e Declaração de IA)
 │   ├── contrato_telas_19-11.md   # Especificação e alinhamento do contrato da tela P06 e endpoints
 │   ├── decisoes.md               # Decisões de MVP, stack e roteiro de apresentação
@@ -43,7 +43,7 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
 │   ├── telas_x_api.md            # Mapeamento de lacunas telas × API para a Semana 2
 │   ├── verificacao_12-11.md      # Registro de execução verificada em clone limpo (12/11)
 │   └── verificacao_19-11.md      # Registro de verificação ponta a ponta e auditoria da entrega (19/11)
-└── web/                          # Aplicação web React + Vite (busca, filtros, comparação e detalhes)
+└── web/                          # React + Vite: busca, itinerários, mapa e rotas salvas
     ├── src/
     │   ├── components/
     │   │   ├── TelaFiltros.jsx     # Componente P03: critérios, chips de 10 modais, preço e acomodações
@@ -52,20 +52,23 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
     │   │   ├── SugestoesLocalidades.jsx # Tags e ícones por tipo de localidade (cidade, porto, aeroporto)
     │   │   ├── TelaComparar.jsx    # Componente P05: tabela comparativa de até 3 rotas com destaque
     │   │   ├── TelaComparar.css    # Estilos da tela P05 com rolagem horizontal em 360px
-    │   │   ├── TelaDetalheRota.jsx # Componente P06: detalhe da rota e linha do tempo vertical (360px)
-    │   │   ├── TelaDetalheRota.css # Estilos da tela P06 (otimizado para 360px mobile)
-    │   │   └── TelaDetalheTrecho.jsx # Componente P07: detalhe do trecho, rede/camarote, vazante e contato
+    │   │   ├── TelaDetalheRota.jsx # P06: itinerário, conexões e gravação local
+    │   │   ├── TelaDetalheRota.css # Estilos compartilhados de P06, P08 e P09
+    │   │   ├── TelaDetalheTrecho.jsx # P07: acomodações, avisos sazonais e contato
+    │   │   ├── TelaMapaRota.jsx    # P08: mapa de localidades do itinerário
+    │   │   ├── TelaRotasSalvas.jsx # P09: consulta de itinerários no IndexedDB
+    │   │   └── admin/             # A01 (login) e A06 (confirmação)
     │   ├── fixtures/
-    │   │   └── rota1_opcao_c.js    # Fixture canônica isolada para laboratório/demonstração offline
+    │   │   └── rota1_opcao_c.js    # Dados fixos do laboratório P06
     │   ├── hooks/
     │   │   └── useComparacao.js    # Hook desacoplado de seleção e limite de comparação (2 a 3 rotas)
     │   ├── utils/
     │   │   ├── format.js           # Formatação pt-BR, duração, conexões, recência, dias da semana e selos
     │   │   ├── timeline.js         # Montagem de eventos da linha do tempo e intervalos de conexão
-    │   │   ├── timeline.test.js    # Testes unitários do cálculo de timeline e conexões
-    │   │   └── imunidade.test.js   # Testes unitários de resiliência e desacoplamento
+    │   │   ├── mapaRota.js         # Paradas, segmentos e projeção geográfica
+    │   │   └── offlineDb.js        # Gravação e leitura de itinerários em IndexedDB
     │   ├── App.jsx                 # Tela P04 (busca multimodal, filtros integrados, seleção e deep links)
-    │   ├── Navegacao.jsx           # Roteador Hash Router (#/, #/filtros, #/comparar, #/rota/:id, #/trecho/:id, #/lab/p06)
+    │   ├── Navegacao.jsx           # Navegação por hash, incluindo #/mapa e #/salvas
     │   ├── index.css               # Folha de estilos base com tokens do projeto
     │   └── main.jsx                # Ponto de entrada React (renderiza Navegacao)
     ├── index.html                  # HTML raiz e carregamento de fonte (Inter)
@@ -78,7 +81,7 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
 > [!NOTE]
 > **Estratégia de Banco:** SQLite em desenvolvimento local; PostgreSQL 15+ previsto para homologação. O arquivo binário local (`database/embarque.db`) é gerado dinamicamente por `python database/init_db.py` e mantido fora do Git via `.gitignore`.
 > **Natureza dos Dados:** Todos os horários, tarifas, operadores e rotas do `seed.sql` e dos exemplos são **dados ilustrativos** para validação do sistema.
-> **Cobertura do Contrato:** O contrato `docs/openapi.yaml` documenta 6 operações; o servidor FastAPI implementa atualmente as **3 operações de consulta do passageiro** (`GET /api/v1/localidades`, `GET /api/v1/rotas` e `GET /api/v1/rotas/{id}`). As operações administrativas (`/api/v1/trechos`, `/api/v1/operadores`) estão previstas para a Semana 2.
+> **Contrato:** `docs/openapi.yaml` contém exemplos para o Prism. O catálogo executado pelo FastAPI está em `/openapi.json` e no Swagger UI (`/docs`).
 
 ---
 
@@ -86,17 +89,19 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
 
 O fluxo ponta a ponta conecta banco relacional local, motor de roteamento em memória, API REST e interface web sem dependência de caminhos absolutos de máquina:
 
-1. **Camada de Dados (`database/`):** `schema.sql` cria 7 tabelas normalizadas em SQLite (`localidade`, `modal`, `operador`, `operador_modal`, `trecho`, `horario_operacao` e `acomodacao`). `seed.sql` insere **7 localidades**, **10 modais** (`fluvial`, `rodoviario` e `aereo`), **4 operadores** e **11 trechos** (IDs canônicos `1–7` e retornos `9–12`) com máscara de dias da semana (`dias_semana_mask` em bits de segunda a domingo) e `data_ultima_atualizacao` calculada via `date('now', 'localtime', '-N days')`.
-2. **Motor de Roteamento (`api/engine/route_engine.py`):** `MotorRoteamentoMultimodal` resolve `embarque.db` por caminho relativo ao diretório da API e carrega os trechos ativos de forma idempotente em listas de adjacência em memória. Na busca por `origem` e `destino` (normalizados sem acentos), o motor filtra o primeiro horário ativo (`horario_operacao`) compatível com o dia da semana da `data` consultada e com a lista opcional de `modais`. A busca em profundidade (DFS) combina **1 a 3 trechos** sem revisitar localidades, exige conexões válidas no mesmo dia (`hora_partida >= hora_chegada` do trecho anterior, somando a espera à duração total), gera identificador determinístico pelos IDs dos trechos (ex.: `rota-t3-t4`), calcula os dias desde a atualização mais antiga em relação a `DATA_REFERENCIA` (ou `date.today()`), ordena pelo critério escolhido (`menor_tempo`, `menor_custo` ou `mais_confiavel`), limita o retorno a **até 5 opções** e atribui selos comparativos (apenas quando há **2 ou mais** opções) além do selo `Desatualizado` quando algum trecho supera **30 dias**. Para detalhamento individual, o método `obter_rota_por_ids` reconstrói diretamente a opção pelos IDs de trechos com consistência determinística, calculando horários de partida, chegada estimada com offset de dias (`+1 dia`, etc.), ISO timestamps, intervalos de conexão (`intervalo_conexao_minutos`), acomodações, telefone de contato do operador e espelhamento idêntico dos selos em relação à busca de rotas.
+1. **Banco (`database/`):** O seed SQLite inclui 7 localidades, 10 modais, 4 operadores e 11 trechos (IDs `1–7` e `9–12`). Belém, Manaus, Santarém e Tefé têm coordenadas de referência da localidade. As demais localidades do seed não têm coordenadas. Os horários usam uma máscara por dia da semana, e a recência é relativa à data de criação da base.
+2. **Motor (`api/engine/route_engine.py`):** Carrega o horário ativo de menor partida por trecho. A busca confere a máscara desse horário para a data consultada e aplica o filtro de modais. A DFS combina até 3 trechos sem revisitar localidades e soma o tempo de conexão no mesmo dia. O motor gera IDs pelos trechos (ex.: `rota-t3-t4`), ordena por tempo, custo ou recência e retorna até 5 opções. A recarga monta novas estruturas e as troca sob lock.
 3. **API REST (`api/main.py`):** Inicializa o motor no evento `lifespan`, habilita CORS para o front-end local (`http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:3000` ou `CORS_ORIGINS`), normaliza erros de validação no schema `ErroPadrao` (`HTTP 422` para parâmetros ausentes/inválidos, regex de identificador de rota ou origem igual ao destino; `404` para localidade ou rota inexistente; `503` se `embarque.db` não tiver sido gerado) e expõe:
-   * `GET /api/v1/localidades` (com `?busca=` sem acento e autocomplete)
-   * `GET /api/v1/rotas` (busca de opções ordenadas com filtros de data, critério e modais)
-   * `GET /api/v1/rotas/{id}` (detalhe aprofundado com enriquecimento temporal, acomodações e conexões)
+   * **Públicas:** `GET /modais`, `GET /localidades`, `GET /rotas`, `GET /rotas/{id}` e `POST /auth/login`.
+   * **Com Bearer:** `POST /localidades`, `GET /operadores`, `POST /operadores`, `GET /trechos`, `POST /trechos`, `GET /trechos/{id}` e `PATCH /trechos/{id}`.
+   * São 12 operações sob o prefixo `/api/v1`.
 4. **Cliente Web (`web/`):** Interface React + Vite em `http://localhost:5173` gerenciada por roteamento leve baseado em hash (`Navegacao.jsx`), permitindo navegação sem dependências externas complexas:
    * `#/`: Busca e listagem de rotas (`App.jsx`) com autocomplete de localidades, filtros de modais/critérios, cartões com expansão e botão "Ver detalhes da rota".
-   * `#/rota/:id`: Tela P06 de detalhe da rota (`TelaDetalheRota.jsx`), consumindo a API em tempo real para exibir resumo comparativo, linha do tempo vertical sem sobreposição (otimizada para 360px), badges de intervalo de conexão (ex.: 280 min em Santarém), acomodações e telefones de operadores.
-   * `#/lab/p06`: Ambiente de demonstração e laboratório offline isolado, renderizando a tela P06 diretamente a partir da fixture canônica da Rota 1 Opção C (Belém → Manaus via Santarém).
-   * Fallback gracioso para rotas de telas não integradas (`#/filtros`, `#/comparar`, etc.).
+   * `#/rota/<id>`: P06 exibe o itinerário e oferece um mapa e a gravação de uma cópia local. `#/rota/<id>?salva=1` lê exclusivamente a cópia gravada.
+   * `#/mapa?rota=<id>&data=<AAAA-MM-DD>`: P08 exibe o mapa e o roteiro textual do itinerário selecionado.
+   * `#/salvas`: P09 lista os itinerários gravados no IndexedDB deste navegador.
+   * `#/lab/p06`: Laboratório com dados fixos da opção C, sem API e sem gravação.
+   * `#/admin/login` e `#/admin/confirmacao`: A01 e A06 são as telas administrativas disponíveis. `#/lab/a06` demonstra a confirmação com dados do laboratório.
 
 ---
 
@@ -104,8 +109,8 @@ O fluxo ponta a ponta conecta banco relacional local, motor de roteamento em mem
 
 ### Pré-requisitos
 * **Git** para clonar o repositório
-* **Python 3.10+** com `pip` e `venv` (validado em **Python 3.14.3**)
-* **Node.js 18+ / npm** (validado em **Node v24.19.0** e **npm 11.17.0**) para o front-end e Prism CLI
+* **Python 3.10+** com `pip` e `venv` (testes executados com Python 3.15.2)
+* **Node.js 18+ / npm** (testes executados com Node.js 22.23.1 e npm 10.9.8) para o front-end e Prism CLI
 
 ### 1. Clonar o Repositório
 ```bash
@@ -141,7 +146,7 @@ Ative o ambiente virtual de acordo com seu sistema/terminal e instale as depend�
 *(Mantenha o `.venv` ativado nos passos Python seguintes.)*
 
 ### 3. Inicializar e Inspecionar a Base de Dados
-Para apagar eventuais resquícios locais e criar/recriar `database/embarque.db` com `schema.sql` e `seed.sql`:
+Em uma instalação nova ou cópia descartável, crie `database/embarque.db` com `schema.sql` e `seed.sql`:
 
 ```bash
 python database/init_db.py
@@ -149,7 +154,7 @@ python database/init_db.py
 *Saída esperada:* `BANCO DE DADOS RECRIADO E POPULADO COM SUCESSO!` (**7 localidades, 10 modais, 11 trechos** — IDs canônicos 1–7 e retornos 9–12).
 
 > [!IMPORTANT]
-> Como `seed.sql` calcula `data_ultima_atualizacao` de forma relativa ao dia da criação (`date('now', 'localtime', '-N days')`), **execute `python database/init_db.py` novamente no dia da demonstração** para manter a recência alinhada com a data do sistema.
+> `init_db.py` apaga e recria o banco de destino. Não execute sobre uma base que queira preservar. Para alinhar a recência ao dia da demonstração, use um banco descartável.
 
 Para visualizar todas as localidades, trechos (com dias da semana por extenso e recência) e acomodações no terminal em modo somente leitura:
 
@@ -158,24 +163,24 @@ python database/mostrar_dados.py
 ```
 
 ### 4. Executar a Suíte de Testes Automatizados
-O repositório possui **51 testes automatizados** no total:
+As execuções passaram com **84 testes automatizados**: **52 em Python** e **32 em Node.js**. A verificação em Chromium não faz parte dessa contagem.
 
-* **43 testes em Python** (`21` unitários no motor e `22` de integração HTTP / contrato OpenAPI):
-  ```bash
-  pytest api/tests -v
-  ```
-  ou com `unittest`:
-  ```bash
-  python -m unittest discover -s api/tests -v
-  ```
-* **8 testes em Node.js** no front-end (`4` de cálculo de linha do tempo/conexões e `4` de resiliência/imunidade):
-  ```bash
-  cd web
-  npm test
-  cd ..
-  ```
+Na raiz, com o ambiente Python ativo e o banco ilustrativo inicializado:
 
-> *Nota sobre dependência de teste:* O `TestClient` do FastAPI/Starlette pode emitir `StarletteDeprecationWarning` sobre `httpx` vs `httpx2` em ambiente Python 3.14, sem impacto na execução ou asserções dos testes.
+```bash
+python -m pytest api/tests -q
+```
+
+Os testes do motor usam o banco relativo ao repositório. Para preservar uma base existente, rode a suíte Python em uma cópia descartável com `api/`, `database/{init_db.py,schema.sql,seed.sql}` e `docs/openapi.yaml`.
+
+Para executar a suíte web a partir da raiz:
+
+```bash
+cd web
+npm ci
+npm test
+npm run build
+```
 
 ### 5. Executar o Servidor FastAPI
 Na raiz do repositório (com o `.venv` ativo e o banco `database/embarque.db` já inicializado):
@@ -197,7 +202,7 @@ Com o servidor FastAPI ativo em outro terminal (ou usando o Prism mock no passo 
 
 ```bash
 cd web
-npm install
+npm ci  # pule se as dependências já foram instaladas no passo 4
 npm run dev
 ```
 Acesse no navegador em host local: `http://localhost:5173`.
@@ -206,18 +211,20 @@ Rotas disponíveis via hash navigation:
 * **Busca e Listagem de Rotas (P04):** `http://localhost:5173/#/`
 * **Critérios e Filtros Avançados (P03):** `http://localhost:5173/#/filtros`
 * **Comparação Lado a Lado (P05):** `http://localhost:5173/#/comparar`
-* **Detalhe da Rota em Tempo Real (P06 via API):** `http://localhost:5173/#/rota/rota-t3-t4?data=2026-11-20`
-* **Detalhe do Trecho Enriquecido (P07 via API/canônico):** `http://localhost:5173/#/trecho/4`
-* **Laboratório / Demonstração Offline (P06 via fixture canônica):** `http://localhost:5173/#/lab/p06`
+* **Itinerário (P06):** `http://localhost:5173/#/rota/rota-t3-t4?data=2026-11-20`
+* **Detalhe do trecho (P07):** abra um trecho em P06; `#/trecho/4` também tem demonstração isolada.
+* **Mapa (P08):** `http://localhost:5173/#/mapa?rota=rota-t3-t4&data=2026-11-20`
+* **Rotas salvas (P09):** `http://localhost:5173/#/salvas`
+* **Laboratório P06:** `http://localhost:5173/#/lab/p06` usa uma fixture, não seus itinerários salvos.
+* **Administração:** `#/admin/login` (A01) e `#/admin/confirmacao` (A06). Use `#/lab/a06` para a demonstração da confirmação.
 
-#### 🎬 Roteiro de Demonstração (Semana 2 — 19/11)
-Para validar o fluxo ponta a ponta integrando as 4 novas telas:
-1. Acesse `http://localhost:5173/#/` e consulte **Belém → Manaus** para **20/11/2026**.
-2. Clique no botão **⚙️ Critérios e Filtros (P03)** para abrir a tela de filtros avançados por modais, teto de preço e acomodações.
-3. Na listagem de resultados, marque as 3 opções no checkbox **"Comparar"** e clique na barra fixa inferior **"Comparar (3)"** para abrir a **Tela P05**.
-4. Na tabela comparativa, visualize os modais, preços, tempos e destaques visuais dos melhores valores. Clique em **"Ver detalhes"** na Opção C.
-5. Na **Tela P06**, inspecione a linha do tempo vertical com a conexão de **4 h 40 min em Santarém** e a chegada prevista em **22/11/2026 às 08:00 (+2 dias)**.
-6. Clique no trecho fluvial (Santarém → Manaus) para abrir a **Tela P07** e conferir as tarifas por acomodação (Rede R$ 210 e Camarote R$ 900), o aviso sazonal dos rios sobre a estiagem/vazante e o contato ilustrativo do operador.
+#### Roteiro de demonstração
+
+1. Com o FastAPI ativo, busque **Belém para Manaus** em **20/11/2026**. A pesquisa retorna três opções. Para compará-las, marque **Comparar** e abra **Comparar (3)**.
+2. Abra o itinerário da opção combinada (`rota-t3-t4`). Confira os dois trechos e a conexão de **4 h 40 min (280 min)** em Santarém. Abra o trecho fluvial para ver as acomodações e o aviso sazonal.
+3. Em P06, abra **Ver no mapa**. Confira Belém, Santarém e Manaus e as ligações aérea e fluvial. Use **Voltar ao itinerário**.
+4. Em P06, selecione **Salvar para consulta offline**. Após a confirmação, abra **Rotas salvas**.
+5. Desligue apenas o FastAPI. Mantenha o Vite ativo e use o mesmo navegador e endereço do front-end. Recarregue `#/salvas` e escolha **Abrir itinerário**. P06 mostra a cópia local, com data, trechos e conexão. O mapa também pode ser aberto a partir da cópia.
 
 Comandos adicionais no front-end:
 * Executar testes unitários: `npm test`
@@ -254,10 +261,12 @@ Consulte `.env.example` na raiz do repositório:
 3. **Validação temporal e erros:** Conexões onde a partida subsequente é anterior à chegada são descartadas. Parâmetros ausentes ou inválidos retornam HTTP `422` no schema `ErroPadrao` (`PARAMETRO_INVALIDO`); localidades inexistentes e rotas não encontradas retornam `404` (`LOCALIDADE_NAO_ENCONTRADA` / `ROTA_NAO_ENCONTRADA`); ausência do banco retorna `503` (`BANCO_INDISPONIVEL`).
 4. **Enriquecimento do Detalhe da Rota:** Para a tela P06, cada trecho inclui horários formatados, chegada estimada com offset de dias (`+1 dia`), ISO timestamps, intervalos de conexão (`intervalo_conexao_minutos`), acomodações disponíveis (com tarifa e taxa de leito) e telefone de contato do operador.
 
-### Limitações conhecidas (MVP Semana 2)
+### Limitações conhecidas
 * O dia da semana da `data` consultada é verificado em **todos os trechos** da rota usando a mesma data de partida de referência.
 * A conexão entre trechos é calculada pela diferença de horário no **mesmo dia** (`hora_partida - hora_chegada >= 0`), sem modelagem de pernoite/virada de dia em escala.
-* O motor lê apenas o **primeiro horário ativo** (`ORDER BY hora_partida ASC LIMIT 1`) de cada trecho em `horario_operacao`.
+* O motor carrega apenas o horário ativo de menor partida por trecho. Se a máscara dele não aceitar a data consultada, não tenta outro horário.
 * Não há conversão ou ajuste entre **fusos horários** (ex.: Belém em UTC-3 e Manaus em UTC-4).
 * O campo `chegada_estimada_iso` omite o sufixo de fuso horário.
-* As **4 telas do passageiro do marco de 19/11 (P03, P04, P05, P06 e P07) estão 100% integradas** e funcionais. As funcionalidades complementares de mapa interativo (P08), modo offline completo via IndexedDB (P09) e o painel administrativo de cadastro (A01–A06) estão programadas para a Semana 3 (26/11).
+* As linhas do mapa ligam referências geográficas de localidades, não terminais nem traçados reais. Se faltar coordenada em uma extremidade, o trecho continua no roteiro textual, mas não recebe linha no mapa.
+* Uma gravação por ID de rota: salvar a mesma sequência de trechos em outra data substitui a cópia anterior. O IndexedDB pertence ao navegador e à origem do front-end. A consulta com a API desligada exige que os arquivos do front-end continuem acessíveis. Não há sincronização nem cache de instalação do aplicativo.
+* Horários, preços, operadores e contatos do seed são ilustrativos. O sistema não vende passagens nem processa pagamentos; não oferece as telas administrativas A02–A05.
