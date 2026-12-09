@@ -19,7 +19,7 @@
 
 ## RESUMO
 
-A mobilidade humana na Amazônia Legal é condicionada pela bacia hidrográfica, por trechos sem ligação rodoviária contínua e pela variação sazonal do nível dos rios. Deslocamentos intermunicipais frequentemente exigem a combinação de diferentes modais (barcos regionais, voadeiras, balsas, ônibus e aviação regional), expondo os passageiros a lacunas de informação sobre horários e tarifas. Este artigo apresenta a especificação funcional, a arquitetura de software e o Produto Mínimo Viável (MVP) do **Embarque Amazônia**, um hub digital para planejamento de rotas multimodais na região. Como não identificamos APIs públicas abertas para o transporte fluvial de passageiros, a solução combina um modelo relacional normalizado com um motor de roteamento em grafo orientado a conexões intermodais, contemplando dez modais regionais. O trabalho entrega um protótipo de dezesseis telas no Figma, o contrato OpenAPI 3.1, uma API REST em Python e FastAPI com três operações de consulta, uma aplicação web em React e Vite (telas P01, P03, P05, P06, P07 e modo de demonstração offline) e validação por 51 testes automatizados.
+A mobilidade humana na Amazônia Legal é condicionada pela bacia hidrográfica, por trechos sem ligação rodoviária contínua e pela variação sazonal do nível dos rios. Deslocamentos intermunicipais frequentemente exigem a combinação de diferentes modais (barcos regionais, voadeiras, balsas, ônibus e aviação regional), expondo os passageiros a lacunas de informação sobre horários e tarifas. Este artigo apresenta a especificação funcional, a arquitetura de software e o Produto Mínimo Viável (MVP) do **Embarque Amazônia**, um hub digital para planejamento de rotas multimodais na região. Como não identificamos APIs públicas abertas para o transporte fluvial de passageiros, a solução combina um modelo relacional normalizado com um motor de roteamento em grafo orientado a conexões intermodais, contemplando dez modais regionais. O trabalho entrega um protótipo de dezesseis telas no Figma, o contrato OpenAPI 3.1, uma API REST em Python e FastAPI com doze operações (consulta e gestão administrativa), uma aplicação web em React e Vite (fluxo completo do passageiro P01–P10 com mapa SVG e consulta offline via IndexedDB, além das telas administrativas A01, A04, A05 e A06) e validação por 87 testes automatizados.
 
 **Palavras-chave:** Hub Multimodal; Amazônia Legal; Navegação Interior; Roteamento em Grafos; OpenAPI.
 
@@ -27,7 +27,7 @@ A mobilidade humana na Amazônia Legal é condicionada pela bacia hidrográfica,
 
 ## ABSTRACT
 
-Human mobility in the Brazilian Legal Amazon depends on an extensive river network, incomplete road connectivity, and seasonal river-level changes. Intercity trips often require combining multiple transport modes (regional riverboats, fast motorboats, ferries, buses, and regional flights), leaving passengers with fragmented schedule and fare information. This paper presents the functional specification, software architecture, and Minimum Viable Product (MVP) of **Embarque Amazônia**, a multimodal transit hub designed for the region. Because we did not identify open public APIs for riverine passenger transport, the solution pairs a normalized relational schema with a graph-based routing engine supporting ten regional modes. We deliver a sixteen-screen Figma prototype, an OpenAPI 3.1 specification, a Python/FastAPI REST service exposing three passenger query endpoints, an integrated React/Vite web interface (screens P01, P03, P05, P06, P07, and an offline demonstration mode), and validation through 51 automated tests.
+Human mobility in the Brazilian Legal Amazon depends on an extensive river network, incomplete road connectivity, and seasonal river-level changes. Intercity trips often require combining multiple transport modes (regional riverboats, fast motorboats, ferries, buses, and regional flights), leaving passengers with fragmented schedule and fare information. This paper presents the functional specification, software architecture, and Minimum Viable Product (MVP) of **Embarque Amazônia**, a multimodal transit hub designed for the region. Because we did not identify open public APIs for riverine passenger transport, the solution pairs a normalized relational schema with a graph-based routing engine supporting ten regional modes. We deliver a sixteen-screen Figma prototype, an OpenAPI 3.1 specification, a Python/FastAPI REST service exposing twelve operations (passenger queries and authenticated admin endpoints), an integrated React/Vite web interface (full passenger flow P01–P10 including SVG route map and IndexedDB offline mode, plus admin screens A01, A04, A05, and A06), and validation through 87 automated tests.
 
 **Keywords:** Multimodal Transit; Amazon Basin; Inland Navigation; Graph Routing; OpenAPI.
 
@@ -166,15 +166,13 @@ A validação do MVP foi executada na branch principal (`main`) com Python 3.14.
 
 ### 6.1 Suíte de Testes Automatizados
 
-Foram executados 51 testes automatizados, todos aprovados sem falhas. No backend em Python, `api/tests/test_route_engine.py` reúne 21 testes unitários do motor (cálculo de conexões, rejeição de conexões inválidas, casos canônicos, filtros por dia da semana e modal, recarga idempotente, limite de 5 opções, regra de selos e deslocamento de dias) e `api/tests/test_api.py` contém 22 testes de integração HTTP com `TestClient` (endpoints `/localidades`, `/rotas`, `/rotas/{id}`, respostas `422`, `404` e `503`, paridade de selos, tolerância a enriquecimento do banco e aderência ao `docs/openapi.yaml`). No frontend, `web/src/utils/timeline.test.js` e `web/src/utils/imunidade.test.js` executam 8 testes em `node --test` validando a linha do tempo, formatação de dias extras (`+1 dia`, `+2 dias`), os 280 minutos de conexão em Santarém e o funcionamento offline de `#/lab/p06`.
+Foram executados 87 testes automatizados, todos aprovados sem falhas. No backend em Python, `api/tests/` reúne 52 testes (`test_route_engine.py`, `test_api.py`, `test_admin_api.py` e `test_banco_temp.py`) validando o grafo DFS, conexões, filtros, selos, recarga atômica sob `RLock`, endpoints administrativos com JWT e aderência ao `docs/openapi.yaml`. No frontend, `node --test` executa 35 testes validando linha do tempo, rotas hash, cliente HTTP, estados do sistema, filtros (`filtros.test.js`), projeção de mapa (`mapaRota.test.js`), persistência offline em IndexedDB (`offlineDb.test.js`) e imunidade a módulos pendentes.
 
 | Camada / Arquivo | Tecnologia | Quantidade | Escopo Verificado | Resultado |
 |---|---|---:|---|---|
-| Motor (`api/tests/test_route_engine.py`) | Python (`pytest`) | 21 | Grafo DFS, conexões, filtros, selos e recarga | 21 aprovados |
-| API REST (`api/tests/test_api.py`) | Python (`TestClient`) | 22 | Endpoints, erros `422/404/503` e OpenAPI 3.1 | 22 aprovados |
-| Linha do tempo (`web/src/utils/timeline.test.js`) | Node (`node --test`) | 4 | Offsets de dias e conexão de 280 min | 4 aprovados |
-| Imunidade (`web/src/utils/imunidade.test.js`) | Node (`node --test`) | 4 | Dados legados, hash routing e modo `#/lab/p06` | 4 aprovados |
-| **Total** | **Python + Node.js** | **51** | **Backend e Frontend integrados** | **51 aprovados** |
+| Backend (`api/tests/*.py`) | Python (`pytest`) | 52 | Motor DFS, API REST, auth JWT, transações e OpenAPI 3.1 | 52 aprovados |
+| Frontend (`web/src/**/*.test.js`) | Node (`node --test`) | 35 | Navegação, filtros, timeline, mapa SVG, IndexedDB e estados | 35 aprovados |
+| **Total** | **Python + Node.js** | **87** | **Backend e Frontend integrados** | **87 aprovados** |
 
 *Tabela 2: Resumo da suíte de testes automatizados do Embarque Amazônia.*
 
@@ -191,11 +189,11 @@ A navegação entre `#/`, `#/filtros` (P03), `#/comparar` (P05), `#/rota/rota-t3
 
 ## 7. CONSIDERAÇÕES FINAIS
 
-O **Embarque Amazônia** consolidou uma arquitetura funcional para consulta de rotas multimodais na Amazônia Legal, integrando banco relacional normalizado, contrato OpenAPI 3.1, motor em grafo, API FastAPI e interface React verificada por 51 testes automatizados.
+O **Embarque Amazônia** consolidou uma arquitetura funcional para consulta e gestão de rotas multimodais na Amazônia Legal, integrando banco relacional normalizado, contrato OpenAPI 3.1, motor em grafo com recarga atômica, API FastAPI com 12 operações e interface React verificada por 87 testes automatizados (14 de 16 telas integradas: `P01–P10`, `A01`, `A04`, `A05` e `A06`).
 
-Permanecem como limitações conhecidas do MVP: o uso de dados ilustrativos no banco local pela ausência de APIs públicas abertas no setor fluvial; a verificação do dia da semana aplicada apenas pela data de partida para todos os trechos; o cálculo de conexões restrito ao mesmo dia civil usando o primeiro horário ativo por trecho; a ausência de conversão entre fusos horários (como Belém UTC-3 e Manaus UTC-4); e a manutenção das telas administrativas (`A01–A06`), mapa interativo (`P08`) e armazenamento local em IndexedDB (`P09`) apenas no protótipo do Figma, contando no código apenas com a rota de demonstração offline.
+Permanecem como limitações conhecidas do MVP: o uso de dados ilustrativos no banco local pela ausência de APIs públicas abertas no setor fluvial; a verificação do dia da semana aplicada apenas pela data de partida para todos os trechos; o cálculo de conexões restrito ao mesmo dia civil usando o primeiro horário ativo por trecho; a ausência de conversão entre fusos horários (como Belém UTC-3 e Manaus UTC-4); a cobertura parcial de coordenadas geográficas no seed (4 de 7 localidades); e a pendência de integração das telas administrativas `A02` e `A03` na interface web.
 
-Como trabalhos futuros, prevê-se a implementação das rotas administrativas autenticadas (`POST /api/v1/trechos` e `POST /api/v1/operadores`), a migração do SQLite local para PostgreSQL em homologação, a persistência offline em IndexedDB e a incorporação de séries históricas hidrológicas para calibrar estimativas sazonais.
+Como trabalhos futuros, prevê-se concluir a interface administrativa de gestão e cadastro de trechos (`A02` e `A03`), migrar o SQLite local para PostgreSQL em homologação e incorporar séries históricas hidrológicas para calibrar estimativas sazonais.
 
 ---
 

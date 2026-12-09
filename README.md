@@ -164,7 +164,7 @@ python database/mostrar_dados.py
 ```
 
 ### 4. Executar a Suíte de Testes Automatizados
-As execuções passaram com **85 testes automatizados**: **52 em Python** e **33 em Node.js**. A verificação em navegador não faz parte dessa contagem.
+As execuções passaram com **87 testes automatizados**: **52 em Python** e **35 em Node.js**. A verificação em navegador não faz parte dessa contagem.
 
 Na raiz, com o ambiente Python ativo e o banco ilustrativo inicializado:
 

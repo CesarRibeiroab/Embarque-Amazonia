@@ -277,7 +277,15 @@ const usandoExemplos = opcoesExibidas.some((opcao) =>
                         type="button"
                         className="comparar-botao-detalhes"
                         disabled={typeof onVerDetalhes !== 'function'}
-                        onClick={() => onVerDetalhes(opcao)}
+                        onClick={() => {
+                          const mapaExemplos = {
+                            'exemplo-a': 'rota-t1',
+                            'exemplo-b': 'rota-t2',
+                            'exemplo-c': 'rota-t3-t4',
+                          };
+                          const idReal = mapaExemplos[opcao.id];
+                          onVerDetalhes(idReal ? { ...opcao, id: idReal, data_viagem: '2026-11-20' } : opcao);
+                        }}
                         aria-label={`Ver detalhes de ${
                           opcao.nome || `Opção ${indice + 1}`
                         }`}

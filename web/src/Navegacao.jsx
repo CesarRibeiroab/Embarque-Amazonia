@@ -76,6 +76,13 @@ export default function Navegacao() {
   const [origemTrecho, setOrigemTrecho] = useState(null);
   const [selecionadasParaComparar, setSelecionadasParaComparar] = useState([]);
   const [filtrosAplicados, setFiltrosAplicados] = useState(null);
+  const [estadoBusca, setEstadoBusca] = useState({
+    origem: 'Belém',
+    destino: 'Manaus',
+    dataViagem: '2026-11-20',
+    criterio: 'menor_tempo',
+    resultado: null,
+  });
 
   useEffect(() => {
     function onHashChange() {
@@ -129,9 +136,9 @@ export default function Navegacao() {
 
   const handleAbrirTrecho = (trecho, rota) => {
     setTrechoAtual(trecho);
-    setRotaAtual(rota);
-    setDataViagemAtual(rota.data_viagem || parametros.data || '');
-    setRotaAtualLocal(Boolean(rota._origemExemplo) || parametros.salva === '1');
+    setRotaAtual(rota || null);
+    setDataViagemAtual(rota?.data_viagem || parametros.data || estadoBusca.dataViagem || '');
+    setRotaAtualLocal(Boolean(rota?._origemExemplo) || parametros.salva === '1');
     const destino = `#/trecho/${encodeURIComponent(trecho.id)}`;
     setOrigemTrecho({ hash, destino });
     navegar(destino);
@@ -214,6 +221,9 @@ export default function Navegacao() {
             onVoltar={handleVoltarParaBusca}
             onAplicar={(filtros) => {
               setFiltrosAplicados(filtros);
+              if (filtros?.criterio) {
+                setEstadoBusca((prev) => ({ ...prev, criterio: filtros.criterio }));
+              }
               handleVoltarParaBusca();
             }}
             navegar={navegar}
@@ -387,7 +397,10 @@ export default function Navegacao() {
     <App
       onAbrirRota={handleAbrirRota}
       onComparar={handleIniciarComparacao}
+      onAbrirTrecho={handleAbrirTrecho}
       filtrosExternos={filtrosAplicados}
+      buscaSalva={estadoBusca}
+      onAtualizarBusca={setEstadoBusca}
       navegar={navegar}
     />
   );

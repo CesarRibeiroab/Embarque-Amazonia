@@ -12,19 +12,27 @@ import useComparacao from './hooks/useComparacao';
 import BarraComparacao from './components/BarraComparacao';
 import EstadoSistema from './components/EstadoSistema';
 import { variantePorErro } from './api/estados';
+import { codigosModaisParaQuery, filtrarRotas } from './utils/filtros';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
 
-export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
-  const [origem, setOrigem] = useState('Belém');
-  const [destino, setDestino] = useState('Manaus');
-  const [dataViagem, setDataViagem] = useState('2026-11-20');
-  const [criterio, setCriterio] = useState('menor_tempo');
+export default function App({
+  onAbrirRota,
+  onComparar,
+  onAbrirTrecho,
+  filtrosExternos,
+  buscaSalva,
+  onAtualizarBusca,
+}) {
+  const [origem, setOrigem] = useState(buscaSalva?.origem ?? 'Belém');
+  const [destino, setDestino] = useState(buscaSalva?.destino ?? 'Manaus');
+  const [dataViagem, setDataViagem] = useState(buscaSalva?.dataViagem ?? '2026-11-20');
+  const [criterio, setCriterio] = useState(filtrosExternos?.criterio || buscaSalva?.criterio || 'menor_tempo');
   const [sugestoesOrigem, setSugestoesOrigem] = useState([]);
   const [sugestoesDestino, setSugestoesDestino] = useState([]);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState(null);
-  const [resultado, setResultado] = useState(null);
+  const [resultado, setResultado] = useState(buscaSalva?.resultado ?? null);
   const [expandidas, setExpandidas] = useState({});
 
   const {
@@ -38,6 +46,10 @@ export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
       setCriterio(filtrosExternos.criterio);
     }
   }, [filtrosExternos]);
+
+  useEffect(() => {
+    onAtualizarBusca?.({ origem, destino, dataViagem, criterio, resultado });
+  }, [origem, destino, dataViagem, criterio, resultado, onAtualizarBusca]);
 
   const carregarSugestoes = async (termo, setter) => {
     try {
@@ -87,6 +99,10 @@ export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
       if (dataViagem) {
         params.append('data', dataViagem);
       }
+      const modaisQuery = codigosModaisParaQuery(filtrosExternos?.modais);
+      if (modaisQuery) {
+        params.append('modais', modaisQuery);
+      }
 
       const res = await fetch(`${API_BASE}/rotas?${params.toString()}`);
       let data = null;
@@ -116,20 +132,8 @@ export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
     }
   };
 
-  // Filtragem no cliente por critérios de filtrosExternos se houver
-  const rotasFiltradas = (resultado?.rotas || []).filter((rota) => {
-    if (!filtrosExternos) return true;
-    if (filtrosExternos.precoMaximo != null && filtrosExternos.precoMaximo !== '') {
-      if (Number(rota.preco_total) > Number(filtrosExternos.precoMaximo)) {
-        return false;
-      }
-    }
-    if (Array.isArray(filtrosExternos.modais) && filtrosExternos.modais.length > 0) {
-      const atendeModal = rota.modais?.some((m) => filtrosExternos.modais.includes(m));
-      if (!atendeModal) return false;
-    }
-    return true;
-  });
+  // Filtragem no cliente por critérios de filtrosExternos (preço, modais e acomodação)
+  const rotasFiltradas = filtrarRotas(resultado?.rotas || [], filtrosExternos);
 
   return (
     <main className="app-container">
@@ -163,6 +167,7 @@ export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
 
       <div className="detalhe-acoes">
         <a className="btn-voltar detalhe-acao" href="#/salvas">Rotas salvas</a>
+        <a className="btn-voltar detalhe-acao" href="#/admin/login">Área Administrativa</a>
       </div>
 
       <div className="aviso-ilustrativo" role="note">
@@ -399,7 +404,13 @@ export default function App({ onAbrirRota, onComparar, filtrosExternos }) {
                               <button
                                 type="button"
                                 className="btn-detalhe-trecho"
-                                onClick={() => { window.location.hash = `#/trecho/${tr.id}`; }}
+                                onClick={() => {
+                                  if (onAbrirTrecho) {
+                                    onAbrirTrecho(tr, rota);
+                                  } else {
+                                    window.location.hash = `#/trecho/${tr.id}`;
+                                  }
+                                }}
                                 title="Abrir Tela P07 com os dados deste trecho"
                               >
                                 🔍 Ver detalhes do trecho (P07)
