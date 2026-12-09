@@ -2,7 +2,7 @@
 
 Este diretório contém uma **tela funcional inicial de busca e listagem de rotas** desenvolvida em React 18 com Vite para demonstrar o consumo da API REST (`GET /api/v1/localidades` e `GET /api/v1/rotas`).
 
-> **Escopo atual (Integrado na `main`):** Estão integradas e funcionais **14 de 16 telas**: todo o fluxo do passageiro (**P01–P10**, incluindo mapa SVG `P08` e consulta offline em IndexedDB `P09`) e as telas administrativas **A01** (Login JWT), **A04** (Cadastro de Operador), **A05** (Cadastro de Localidade) e **A06** (Confirmação e Auditoria), coordenadas via Hash Router em `Navegacao.jsx`. As telas **A02** (Painel de Trechos) e **A03** (Cadastro de Trecho) aguardam integração da parte do integrante responsável (Fernando).
+> **Escopo atual (Release Candidate — 16/16 telas integradas):** Estão integradas e funcionais todas as **16 telas** do protótipo: fluxo completo do passageiro (**P01–P10**, incluindo mapa SVG `P08` e consulta offline em IndexedDB `P09`) e fluxo administrativo completo (**A01** Login JWT, **A02** Painel Geral de Trechos, **A03** Cadastro/Edição de Trecho, **A04** Cadastro de Operador, **A05** Cadastro de Localidade e **A06** Confirmação e Auditoria), coordenadas via Hash Router em `Navegacao.jsx`.
 
 ## Como executar localmente
 

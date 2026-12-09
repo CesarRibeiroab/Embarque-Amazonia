@@ -58,7 +58,7 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
     │   │   ├── TelaDetalheTrecho.jsx # P07: acomodações, avisos sazonais e contato
     │   │   ├── TelaMapaRota.jsx    # P08: mapa de localidades do itinerário
     │   │   ├── TelaRotasSalvas.jsx # P09: consulta de itinerários no IndexedDB
-    │   │   └── admin/              # A01 (login), A04 (operador), A05 (localidade), A06 (confirmação) e AdminLayout.css
+    │   │   └── admin/              # A01 (login), A02 (painel), A03 (trecho), A04 (operador), A05 (localidade), A06 (confirmação) e AdminLayout.css
     │   ├── fixtures/
     │   │   └── rota1_opcao_c.js    # Dados fixos do laboratório P06
     │   ├── hooks/
@@ -90,7 +90,7 @@ Desenvolvido no âmbito do **Projeto Integrado II** — Bacharelado em Ciência 
 
 O fluxo ponta a ponta conecta banco relacional local, motor de roteamento em memória, API REST e interface web sem dependência de caminhos absolutos de máquina:
 
-1. **Banco (`database/`):** O seed SQLite inclui 7 localidades, 10 modais, 4 operadores e 11 trechos (IDs `1–7` e `9–12`). Belém, Manaus, Santarém e Tefé têm coordenadas de referência da localidade. As demais localidades do seed não têm coordenadas. Os horários usam uma máscara por dia da semana, e a recência é relativa à data de criação da base.
+1. **Banco (`database/`):** O seed SQLite inclui 7 localidades (todas com coordenadas geográficas `latitude`/`longitude`), 10 modais, 4 operadores e 11 trechos (IDs `1–7` e `9–12`). Os horários usam uma máscara por dia da semana, e a recência é relativa à data de criação da base.
 2. **Motor (`api/engine/route_engine.py`):** Carrega o horário ativo de menor partida por trecho. A busca confere a máscara desse horário para a data consultada e aplica o filtro de modais. A DFS combina até 3 trechos sem revisitar localidades e soma o tempo de conexão no mesmo dia. O motor gera IDs pelos trechos (ex.: `rota-t3-t4`), ordena por tempo, custo ou recência e retorna até 5 opções. A recarga monta novas estruturas e as troca sob lock.
 3. **API REST (`api/main.py`):** Inicializa o motor no evento `lifespan`, habilita CORS para o front-end local (`http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:3000` ou `CORS_ORIGINS`), normaliza erros de validação no schema `ErroPadrao` (`HTTP 422` para parâmetros ausentes/inválidos, regex de identificador de rota ou origem igual ao destino; `404` para localidade ou rota inexistente; `503` se `embarque.db` não tiver sido gerado) e expõe:
    * **Públicas:** `GET /modais`, `GET /localidades`, `GET /rotas`, `GET /rotas/{id}` e `POST /auth/login`.
@@ -102,7 +102,7 @@ O fluxo ponta a ponta conecta banco relacional local, motor de roteamento em mem
    * `#/mapa?rota=<id>&data=<AAAA-MM-DD>`: P08 exibe o mapa e o roteiro textual do itinerário selecionado.
    * `#/salvas`: P09 lista os itinerários gravados no IndexedDB deste navegador.
    * `#/lab/p06`: Laboratório com dados fixos da opção C, sem API e sem gravação.
-   * `#/admin/login` e `#/admin/confirmacao`: A01 e A06 são as telas administrativas disponíveis. `#/lab/a06` demonstra a confirmação com dados do laboratório.
+   * `#/admin/*`: Fluxo administrativo completo (**A01** login, **A02** painel de trechos, **A03** cadastro/edição de trecho, **A04** operadores, **A05** localidades e **A06** confirmação). `#/lab/a06` demonstra a confirmação com dados do laboratório.
 
 ---
 
@@ -164,7 +164,7 @@ python database/mostrar_dados.py
 ```
 
 ### 4. Executar a Suíte de Testes Automatizados
-As execuções passaram com **87 testes automatizados**: **52 em Python** e **35 em Node.js**. A verificação em navegador não faz parte dessa contagem.
+As execuções passaram com **93 testes automatizados**: **53 em Python** e **40 em Node.js**. A verificação em navegador não faz parte dessa contagem.
 
 Na raiz, com o ambiente Python ativo e o banco ilustrativo inicializado:
 
@@ -217,7 +217,7 @@ Rotas disponíveis via hash navigation:
 * **Mapa (P08):** `http://localhost:5173/#/mapa?rota=rota-t3-t4&data=2026-11-20`
 * **Rotas salvas (P09):** `http://localhost:5173/#/salvas`
 * **Laboratório P06:** `http://localhost:5173/#/lab/p06` usa uma fixture, não seus itinerários salvos.
-* **Administração:** `#/admin/login` (A01), `#/admin/operadores` (A04), `#/admin/localidades` (A05) e `#/admin/confirmacao` (A06). Use `#/lab/a06` para a demonstração da confirmação. As rotas `#/admin/trechos` (A02) e `#/admin/trechos/novo` (A03) exibem aviso provisório com atalhos para A04/A05 enquanto aguardam integração.
+* **Administração:** `#/admin/login` (A01), `#/admin/trechos` (A02), `#/admin/trechos/novo` e `#/admin/trechos/<id>` (A03), `#/admin/operadores` (A04), `#/admin/localidades` (A05) e `#/admin/confirmacao` (A06). Use `#/lab/a06` para a demonstração da confirmação. Na tela inicial (`#/`), há o atalho **Área Administrativa** para acesso direto ao login.
 
 #### Roteiro de demonstração
 
@@ -270,4 +270,4 @@ Consulte `.env.example` na raiz do repositório:
 * O campo `chegada_estimada_iso` omite o sufixo de fuso horário.
 * As linhas do mapa ligam referências geográficas de localidades, não terminais nem traçados reais. Se faltar coordenada em uma extremidade, o trecho continua no roteiro textual, mas não recebe linha no mapa.
 * Uma gravação por ID de rota: salvar a mesma sequência de trechos em outra data substitui a cópia anterior. O IndexedDB pertence ao navegador e à origem do front-end. A consulta com a API desligada exige que os arquivos do front-end continuem acessíveis. Não há sincronização nem cache de instalação do aplicativo.
-* Horários, preços, operadores e contatos do seed são ilustrativos. O sistema não vende passagens nem processa pagamentos; as telas administrativas **A02 e A03** (painel e cadastro de trechos) ainda aguardam integração (já estão disponíveis A01, A04, A05 e A06).
+* Horários, preços, operadores e contatos do seed são ilustrativos. O sistema não vende passagens nem processa pagamentos. Todas as **16 telas** do protótipo (`P01–P10` e `A01–A06`) estão integradas na interface web.

@@ -24,6 +24,7 @@ export default function TelaPainelTrechos({
   const [operadores, setOperadores] = useState([]);
   const [operadorFiltro, setOperadorFiltro] = useState('');
   const [statusFiltro, setStatusFiltro] = useState('');
+  const [buscaDigitada, setBuscaDigitada] = useState('');
   const [buscaFiltro, setBuscaFiltro] = useState('');
   const [somenteDesatualizados, setSomenteDesatualizados] = useState(false);
 
@@ -32,6 +33,13 @@ export default function TelaPainelTrechos({
   const [erroAcao, setErroAcao] = useState('');
   const [avisoSucesso, setAvisoSucesso] = useState(null);
   const [processandoId, setProcessandoId] = useState(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setBuscaFiltro(buscaDigitada);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [buscaDigitada]);
 
   const redirecionarLogin = useCallback(() => {
     navegar(`#/admin/login?retorno=${encodeURIComponent('#/admin/trechos')}`);
@@ -106,6 +114,7 @@ export default function TelaPainelTrechos({
   const limparFiltros = () => {
     setOperadorFiltro('');
     setStatusFiltro('');
+    setBuscaDigitada('');
     setBuscaFiltro('');
     setSomenteDesatualizados(false);
   };
@@ -243,8 +252,8 @@ export default function TelaPainelTrechos({
             Buscar localidade ou modal
             <input
               type="search"
-              value={buscaFiltro}
-              onChange={(e) => setBuscaFiltro(e.target.value)}
+              value={buscaDigitada}
+              onChange={(e) => setBuscaDigitada(e.target.value)}
               placeholder="Ex.: Belém, Santarém, Barco..."
             />
           </label>

@@ -2,11 +2,11 @@
 
 Este documento mapeia, campo a campo, os dados e operações exigidos pelas **16 telas do protótipo no Figma (`P01–P10` e `A01–A06`)** frente ao estado real verificado em `11/11/2026` no código (`api/main.py`, `api/engine/route_engine.py`), no banco (`database/schema.sql`, `database/seed.sql`) e no contrato (`docs/openapi.yaml`).
 
-> **Resumo das lacunas (atualizado em 01/12/2026 após entrega de backend WP2):**
-> 1. **Localidade e Modais:** `GET /api/v1/localidades` já expõe `tipo`, `codigo_ibge`, `codigo_iata`, `latitude`, `longitude` e `ativo`; `GET /api/v1/modais` implementado. (`latitude` e `longitude` aguardam preenchimento no `database/seed.sql` pelo Fernando).
+> **Resumo das lacunas (atualizado em 09/12/2026 após integração final dos 4 integrantes):**
+> 1. **Localidade e Modais:** `GET /api/v1/localidades` expõe `tipo`, `codigo_ibge`, `codigo_iata`, `latitude`, `longitude` e `ativo` para todas as **7/7 localidades** preenchidas no `database/seed.sql`; `GET /api/v1/modais` implementado.
 > 2. **Trecho e Operador:** todos os campos de P06/P07 (`hora_partida`, `hora_chegada_estimada`, offsets, `acomodacoes`, `regime_hidrico_observacao`, `telefone_contato`) e as coordenadas aditivas de mapa (`origem_latitude`, `destino_latitude` etc.) estão implementados na API.
-> 3. **Cadastro administrativo (A01–A06):** `POST /api/v1/auth/login` (JWT de demonstração), `GET/POST /api/v1/trechos`, `GET/PATCH /api/v1/trechos/{id}`, `GET/POST /api/v1/operadores` e `POST /api/v1/localidades` com recarga atômica do motor (`motor.recarregar()`) estão **implementados na API**. Faltam apenas `PUT /api/v1/localidades/{id}` e as telas UI `A02–A05` (Fernando/Herbert) e `P08–P09` (Lucas).
-> 4. **Uso Offline (P09):** depende exclusivamente do front-end (IndexedDB indexado pelo `id` determinístico `rota-t{ids}`), pois a API é stateless por requisição.
+> 3. **Cadastro administrativo (A01–A06):** `POST /api/v1/auth/login`, `GET/POST /api/v1/trechos`, `GET/PATCH /api/v1/trechos/{id}`, `GET/POST /api/v1/operadores` e `POST /api/v1/localidades` com recarga atômica (`motor.recarregar()`) estão **implementados na API e integrados às telas `A01–A06`** (falta apenas `PUT /api/v1/localidades/{id}`, opcional fora do MVP).
+> 4. **Uso Offline (P09) e Mapa (P08):** implementados no front-end (`TelaRotasSalvas.jsx` via IndexedDB e `TelaMapaRota.jsx` em SVG).
 
 ---
 

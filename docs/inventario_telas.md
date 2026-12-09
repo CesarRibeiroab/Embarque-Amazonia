@@ -116,8 +116,7 @@ Os critérios oficiais de ordenação do MVP são **Menor tempo**, **Menor custo
 
 ---
 
-### 4. ESTADO DE IMPLEMENTAÇÃO ATUAL
+### 4. ESTADO DE IMPLEMENTAÇÃO ATUAL (ATUALIZADO EM 09/12/2026)
 
-* **Protótipo no Figma:** Todas as **16 telas** (`P01–P10` e `A01–A06`) existem hoje apenas como especificação visual/protótipo no Figma.
-* **Implementação em código (`web/`):** Existe no repositório **apenas uma tela funcional inicial de busca e listagem de resultados** (consumindo `GET /api/v1/localidades` e `GET /api/v1/rotas` da API FastAPI, com formatação em pt-BR, selos coloridos, recência em dias e expansão de trechos).
-* **Pendências previstas para a Semana 2:** Endpoints CRUD/autenticação na API, implementação das telas P01–P10 e A01–A06 no `web/` e camada offline em IndexedDB — detalhadas no mapeamento campo a campo em [`docs/telas_x_api.md`](telas_x_api.md).
+* **Protótipo no Figma e Implementação em Código (`web/`):** Todas as **16 telas** (`P01–P10` e `A01–A06`) estão implementadas e integradas via `Navegacao.jsx` (incluindo mapa SVG `P08`, persistência offline em IndexedDB `P09`, estados compartilhados `P10` e fluxo administrativo completo `A01–A06` com JWT).
+* **API e Banco:** 12 endpoints REST em `api/main.py` alinhados a [`docs/openapi.yaml`](openapi.yaml), com 7 localidades georreferenciadas no `database/seed.sql` e validação por **93 testes automatizados** (`53` Python + `40` Node.js).
