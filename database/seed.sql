@@ -25,9 +25,9 @@ INSERT INTO localidade (id, codigo_ibge, codigo_iata, nome, uf, tipo, e_polo_reg
 (2, '1302603', 'MAO', 'Manaus', 'AM', 'polo_regional', 1, 1, -3.119028, -60.021731),
 (3, '1506807', 'STM', 'Santarém', 'PA', 'polo_regional', 1, 1, -2.443056, -54.708333),
 (4, '1304203', 'TFF', 'Tefé', 'AM', 'municipio', 0, 1, -3.353611, -64.711389),
-(5, '1303403', 'PIN', 'Parintins', 'AM', 'municipio', 0, 1, NULL, NULL),
-(6, '1502103', NULL, 'Cametá', 'PA', 'municipio', 0, 1, NULL, NULL),
-(7, '1500404', NULL, 'Alenquer', 'PA', 'municipio', 0, 1, NULL, NULL);
+(5, '1303403', 'PIN', 'Parintins', 'AM', 'municipio', 0, 1, -2.628333, -56.736389),
+(6, '1502103', NULL, 'Cametá', 'PA', 'municipio', 0, 1, -2.244444, -49.495833),
+(7, '1500404', NULL, 'Alenquer', 'PA', 'municipio', 0, 1, -1.941667, -54.738333);
 
 -- 3. OPERADORES ILUSTRATIVOS (Card 1)
 INSERT INTO operador (id, razao_social, nome_fantasia, tipo_operador, telefone_contato, email_contato, cidade_base_id) VALUES

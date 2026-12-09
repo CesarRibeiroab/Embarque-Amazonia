@@ -223,6 +223,150 @@ class TesteAdminEscritaEContrato(unittest.TestCase):
         r_trs = self.client.get("/api/v1/trechos", headers=hdrs).json()
         self.assertTrue(set(r_trs[0].keys()).issubset(set(schemas["TrechoDetalhado"]["properties"].keys())))
 
+    def test_06_insercao_a03_grava_nas_tres_tabelas_sqlite_e_coordenadas_seed(self):
+        hdrs = self._headers_admin()
+
+        # 1. Confirma que todas as 7 localidades do seed têm latitude e longitude válidas
+        locs = self.client.get("/api/v1/localidades").json()
+        self.assertGreaterEqual(len(locs), 7)
+        for loc in locs:
+            self.assertIsNotNone(loc["latitude"], f"Localidade {loc['nome']} sem latitude")
+            self.assertIsNotNone(loc["longitude"], f"Localidade {loc['nome']} sem longitude")
+            self.assertGreaterEqual(loc["latitude"], -90.0)
+            self.assertLessEqual(loc["latitude"], 90.0)
+            self.assertGreaterEqual(loc["longitude"], -180.0)
+            self.assertLessEqual(loc["longitude"], 180.0)
+
+        # Rota Parintins -> Manaus (t7) agora traz coordenadas preenchidas para P08
+        r_p08 = self.client.get("/api/v1/rotas/rota-t7").json()
+        self.assertIsNotNone(r_p08["trechos"][0]["origem_latitude"])
+        self.assertIsNotNone(r_p08["trechos"][0]["origem_longitude"])
+
+        # 2. Inserção completa equivalente ao formulário A03
+        payload_a03 = {
+            "origem_id": 6,  # Cametá
+            "destino_id": 1,  # Belém
+            "operador_id": 1,
+            "modal_id": 1,
+            "sentido": "ida",
+            "terminal_origem_nome": "Porto de Cametá",
+            "terminal_destino_nome": "Porto de Belém",
+            "distancia_km": 165.5,
+            "duracao_estimada_minutos": 480,
+            "tarifa_base_reais": 95.0,
+            "tempo_conexao_espera_minutos": 45,
+            "regime_hidrico_observacao": "Sujeito à maré na baía do Marajó.",
+            "ativo": True,
+            "horarios": [
+                {
+                    "hora_partida": "06:30",
+                    "hora_chegada_estimada": "14:30",
+                    "dias_semana_mask": 21,  # Seg (1) + Qua (4) + Sex (16)
+                    "frequencia_descricao": "Seg, Qua e Sex",
+                },
+                {
+                    "hora_partida": "18:00",
+                    "hora_chegada_estimada": "02:00",
+                    "dias_semana_mask": 32,  # Sáb (32)
+                    "frequencia_descricao": "Sáb",
+                },
+            ],
+            "acomodacoes": [
+                {
+                    "tipo": "rede",
+                    "regime": "fixo",
+                    "valor_total_reais": 95.0,
+                    "descricao": "Convés superior coberto",
+                },
+                {
+                    "tipo": "camarote_duplo",
+                    "regime": "dinamico",
+                    "valor_total_reais": 380.0,
+                    "descricao": "Cabine climatizada para 2 pessoas",
+                },
+            ],
+        }
+        resp = self.client.post("/api/v1/trechos", headers=hdrs, json=payload_a03)
+        self.assertEqual(resp.status_code, 201)
+        trecho_id = resp.json()["id"]
+
+        # 3. Inspeção direta no SQLite nas 3 tabelas: trecho, horario_operacao e acomodacao_trecho
+        con = sqlite3.connect(self.temp_db)
+        con.row_factory = sqlite3.Row
+        try:
+            row_tr = con.execute("SELECT * FROM trecho WHERE id = ?", (trecho_id,)).fetchone()
+            self.assertIsNotNone(row_tr)
+            self.assertEqual(row_tr["origem_id"], 6)
+            self.assertEqual(row_tr["destino_id"], 1)
+            self.assertEqual(row_tr["sentido"], "ida")
+            self.assertEqual(row_tr["duracao_estimada_minutos"], 480)
+            self.assertAlmostEqual(float(row_tr["tarifa_base_reais"]), 95.0)
+            self.assertEqual(row_tr["regime_hidrico_observacao"], "Sujeito à maré na baía do Marajó.")
+
+            rows_hor = con.execute(
+                "SELECT * FROM horario_operacao WHERE trecho_id = ? ORDER BY id ASC",
+                (trecho_id,),
+            ).fetchall()
+            self.assertEqual(len(rows_hor), 2)
+            self.assertEqual(rows_hor[0]["hora_partida"], "06:30")
+            self.assertEqual(rows_hor[0]["dias_semana_mask"], 21)
+            self.assertEqual(rows_hor[1]["dias_semana_mask"], 32)
+
+            rows_ac = con.execute(
+                "SELECT * FROM acomodacao_trecho WHERE trecho_id = ? ORDER BY id ASC",
+                (trecho_id,),
+            ).fetchall()
+            self.assertEqual(len(rows_ac), 2)
+            self.assertEqual(rows_ac[0]["tipo"], "rede")
+            self.assertEqual(rows_ac[0]["regime"], "fixo")
+            self.assertAlmostEqual(float(rows_ac[0]["valor_total_reais"]), 95.0)
+            self.assertEqual(rows_ac[1]["tipo"], "camarote_duplo")
+            self.assertEqual(rows_ac[1]["regime"], "dinamico")
+            self.assertAlmostEqual(float(rows_ac[1]["valor_total_reais"]), 380.0)
+        finally:
+            con.close()
+
+        # 4. Edição via PATCH (modo edição A03) substitui listas em horario_operacao e acomodacao_trecho
+        resp_patch = self.client.patch(
+            f"/api/v1/trechos/{trecho_id}",
+            headers=hdrs,
+            json={
+                "sentido": "circular",
+                "horarios": [
+                    {
+                        "hora_partida": "07:00",
+                        "hora_chegada_estimada": "15:00",
+                        "dias_semana_mask": 127,
+                        "frequencia_descricao": "Diário",
+                    }
+                ],
+                "acomodacoes": [
+                    {
+                        "tipo": "suite",
+                        "regime": "sob_consulta",
+                        "valor_total_reais": 620.0,
+                        "descricao": "Suíte com banheiro privativo",
+                    }
+                ],
+            },
+        )
+        self.assertEqual(resp_patch.status_code, 200)
+
+        con = sqlite3.connect(self.temp_db)
+        con.row_factory = sqlite3.Row
+        try:
+            row_tr = con.execute("SELECT sentido FROM trecho WHERE id = ?", (trecho_id,)).fetchone()
+            self.assertEqual(row_tr["sentido"], "circular")
+            rows_hor = con.execute("SELECT * FROM horario_operacao WHERE trecho_id = ?", (trecho_id,)).fetchall()
+            self.assertEqual(len(rows_hor), 1)
+            self.assertEqual(rows_hor[0]["dias_semana_mask"], 127)
+            rows_ac = con.execute("SELECT * FROM acomodacao_trecho WHERE trecho_id = ?", (trecho_id,)).fetchall()
+            self.assertEqual(len(rows_ac), 1)
+            self.assertEqual(rows_ac[0]["tipo"], "suite")
+            self.assertEqual(rows_ac[0]["regime"], "sob_consulta")
+        finally:
+            con.close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
